@@ -13,7 +13,7 @@ export const job = (off: string, back: string | null, extra: Partial<Job> = {}):
   faults: [{ id: `f${n}`, categoryId: 'brakes', categoryName: 'Brakes', detail: '', doneAt: null }],
   expectedBack: null, fixSummary: '', notRepeat: false, createdAt: 0, ...extra,
 });
-const van = (reg: string, extra: Partial<Vehicle> = {}): Vehicle => ({ id: reg, reg, fleetNo: '', makeModel: '', depot: '', notes: '', archivedAt: null, createdAt: 0, ...extra });
+const van = (reg: string, extra: Partial<Vehicle> = {}): Vehicle => ({ id: reg, reg, altReg: '', fleetNo: '', makeModel: '', depot: '', notes: '', archivedAt: null, createdAt: 0, ...extra });
 
 describe('dates', () => {
   it('rejects future, reversed and overlapping times', () => {

@@ -5,9 +5,12 @@ export const cleanReg = (s: string): string => s.toUpperCase().replace(/\s+/g, '
 /** Comparison form: capitals, no spaces or dashes. */
 export const regKey = (s: string): string => s.toUpperCase().replace(/[\s-]+/g, '');
 
+/** Both plates, in comparison form. */
+export const regKeys = (v: Pick<Vehicle, 'reg' | 'altReg'>): string[] => [v.reg, v.altReg].map(regKey).filter(Boolean);
+
 export const findByReg = (vehicles: Vehicle[], reg: string): Vehicle | undefined => {
   const key = regKey(reg);
-  return key ? vehicles.find((v) => regKey(v.reg) === key) : undefined;
+  return key ? vehicles.find((v) => regKeys(v).includes(key)) : undefined;
 };
 
 /** Reg endings rank first, so the last 3 characters find the vehicle. */
@@ -16,12 +19,13 @@ export function searchVehicles(vehicles: Vehicle[], query: string): Vehicle[] {
   if (!key) return [];
   const words = query.trim().toUpperCase();
   const rank = (v: Vehicle): number => {
-    const reg = regKey(v.reg);
-    if (reg === key) return 0;
-    if (reg.endsWith(key)) return 1;
-    if (reg.includes(key)) return 2;
+    const regs = regKeys(v);
+    if (regs.includes(key)) return 0;
+    if (regs.some((r) => r.endsWith(key))) return 1;
+    if (regs.some((r) => r.includes(key))) return 2;
     if (regKey(v.fleetNo).includes(key)) return 3;
     if (v.makeModel.toUpperCase().includes(words)) return 4;
+    if (v.notes.toUpperCase().includes(words)) return 5;
     return 9;
   };
   return vehicles

@@ -1,9 +1,9 @@
-import { regKey } from './reg';
+import { regKey, regKeys } from './reg';
 import { isDate } from './time';
 import { STATUSES, type Snapshot, type TableName } from './types';
 
 /** Bump when record shapes change, and add a step to `migrate`. Used for saved data and old backups alike. */
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'notes', 'photos', 'meta'];
 const FORMAT = 'vor-tracker-backup';
 
@@ -15,8 +15,12 @@ export interface Backup {
 /** Upgrades older records one version at a time. Must only add or convert, never drop. */
 export function migrate(data: Snapshot, fromVersion: number): Snapshot {
   if (fromVersion > DATA_VERSION) throw new Error('This data was saved by a newer version of the app. Update the app first.');
-  // Version 2 added notes. Version 3 added parts to each job.
-  return { ...data, notes: data.notes ?? [], jobs: data.jobs.map((j) => (j ? { ...j, parts: j.parts ?? [] } : j)) };
+  // Version 2 added notes. Version 3 added parts to each job. Version 4 added private plates.
+  return {
+    ...data,
+    vehicles: data.vehicles.map((v) => (v ? { ...v, altReg: v.altReg ?? '' } : v)),
+    notes: data.notes ?? [], jobs: data.jobs.map((j) => (j ? { ...j, parts: j.parts ?? [] } : j)),
+  };
 }
 
 function toBase64(buf: ArrayBuffer): string {
@@ -61,7 +65,7 @@ const dateOrNull = (v: unknown) => v === null || isDate(v);
 
 const VALID: Record<TableName, (r: Rec) => boolean> = {
   vehicles: (r) =>
-    str(r.reg) && regKey(r.reg as string) !== '' && [r.fleetNo, r.makeModel, r.depot, r.notes].every(str) &&
+    str(r.reg) && regKey(r.reg as string) !== '' && [r.altReg, r.fleetNo, r.makeModel, r.depot, r.notes].every(str) &&
     numOrNull(r.archivedAt) && num(r.createdAt),
   jobs: (r) =>
     str(r.vehicleId) && num(r.offAt) && numOrNull(r.returnedAt) &&
@@ -118,7 +122,8 @@ export function decodeBackup(text: string): Backup {
   }
   const vehicles = new Set(data.vehicles.map((v) => v.id));
   const jobs = new Set(data.jobs.map((j) => j.id));
-  if (new Set(data.vehicles.map((v) => regKey(v.reg))).size !== data.vehicles.length) {
+  const plates = data.vehicles.flatMap(regKeys);
+  if (new Set(plates).size !== plates.length) {
     throw new Error('This backup is damaged: it has duplicate registrations.');
   }
   if (data.jobs.some((j) => !vehicles.has(j.vehicleId)) || [...data.events, ...data.photos].some((r) => !jobs.has(r.jobId))) {

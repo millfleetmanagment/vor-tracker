@@ -8,7 +8,7 @@ import { checkTimes, faultLabel, isOverdue, mainReason, quickDates, repeatOf, ti
 import { outstanding, readyToFit } from '../../domain/parts';
 import { dateOf, fmtDate, fmtDateTime, fmtDuration, fromInput, thisMinute, toInput } from '../../domain/time';
 import { STATUS_LABEL, STATUSES, type Job, type JobEvent, type Priority, type Status } from '../../domain/types';
-import { Area, Choice, confirmFirst, DateField, DateTime, Page, Plate, ReasonIcon, statusText, Tag, Text, useDraft } from '../components';
+import { Area, Choice, confirmFirst, DateField, DateTime, Page, Plates, ReasonIcon, statusText, Tag, Text, useDraft } from '../components';
 import { back, go } from '../router';
 import { Missing } from './fleet';
 import { JobParts, PartsWarning } from './parts';
@@ -66,7 +66,7 @@ export function JobPage({ id, already }: { id: string; already: boolean }) {
   };
   return (
     <Page error={error}
-      title={<><button class="plate-link" onClick={() => go(`/vehicle/${job.vehicleId}`)}><Plate reg={regOf(job)} big /></button> {open ? <Tag tone="vor">VOR</Tag> : <Tag tone="ok">Fixed</Tag>}</>}
+      title={<><button class="plate-link" onClick={() => go(`/vehicle/${job.vehicleId}`)}><Plates vehicle={db.value.vehicles.get(job.vehicleId)} big /></button> {open ? <Tag tone="vor">VOR</Tag> : <Tag tone="ok">Fixed</Tag>}</>}
       action={open
         ? <button class="btn go" onClick={() => go(`/job/${id}/fix`)}>Mark fixed</button>
         : <button class="btn" onClick={reopen}>Reopen job</button>}>

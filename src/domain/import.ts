@@ -1,9 +1,10 @@
-import { cleanReg, regKey } from './reg';
+import { cleanReg, regKey, regKeys } from './reg';
 import type { Vehicle } from './types';
 
-export type Field = 'reg' | 'fleetNo' | 'makeModel' | 'model' | 'depot' | 'notes';
+export type Field = 'reg' | 'altReg' | 'fleetNo' | 'makeModel' | 'model' | 'depot' | 'notes';
 export const FIELDS: { field: Field; label: string; match: RegExp }[] = [
   { field: 'reg', label: 'Registration', match: /^(vehicle)?(reg|registration|vrm|vrn|numberplate|plate)(no|number|mark)?$/ },
+  { field: 'altReg', label: 'Private plate', match: /^(private|cherished|personal)(reg|registration|plate|number)?$|^(altreg|alternativereg)$/ },
   { field: 'fleetNo', label: 'Fleet number', match: /^(fleet|unit|asset|vehicle)(no|number|id|num)$|^fleet$/ },
   { field: 'makeModel', label: 'Make and model', match: /^(make|manufacturer|makemodel|makeandmodel|vehicletype|description|vehicle)$/ },
   { field: 'model', label: 'Model, if in its own column', match: /^model$/ },
@@ -41,7 +42,7 @@ const looksLikeReg = (s: string) => /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{3,8}$/.test(re
 
 /** Best guess at which column is which. The user can change any of it. */
 export function guessColumns(rows: string[][]): { header: boolean; mapping: Mapping } {
-  const mapping: Mapping = { reg: null, fleetNo: null, makeModel: null, model: null, depot: null, notes: null };
+  const mapping: Mapping = { reg: null, altReg: null, fleetNo: null, makeModel: null, model: null, depot: null, notes: null };
   const heads = (rows[0] ?? []).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
   for (const { field, match } of FIELDS) {
     const i = heads.findIndex((h, n) => match.test(h) && !Object.values(mapping).includes(n));
@@ -57,8 +58,8 @@ export function guessColumns(rows: string[][]): { header: boolean; mapping: Mapp
   return { header, mapping };
 }
 
-export type Details = Pick<Vehicle, 'fleetNo' | 'makeModel' | 'depot' | 'notes'>;
-const DETAILS: (keyof Details)[] = ['fleetNo', 'makeModel', 'depot', 'notes'];
+export type Details = Pick<Vehicle, 'altReg' | 'fleetNo' | 'makeModel' | 'depot' | 'notes'>;
+const DETAILS: (keyof Details)[] = ['altReg', 'fleetNo', 'makeModel', 'depot', 'notes'];
 export interface ImportRow {
   line: number;
   reg: string;
@@ -67,21 +68,33 @@ export interface ImportRow {
   existing?: Vehicle;
   /** Details in the file that differ from what is saved. Blank cells never count. */
   changes: (keyof Details)[];
+  /** A private plate left out because another vehicle has it. */
+  clash?: string;
 }
 
 export function planImport(rows: string[][], header: boolean, mapping: Mapping, fleet: Vehicle[]): ImportRow[] {
-  const byReg = new Map(fleet.map((v) => [regKey(v.reg), v]));
+  const byReg = new Map(fleet.flatMap((v) => regKeys(v).map((k) => [k, v] as const)));
   const seen = new Set<string>();
   return rows.slice(header ? 1 : 0).map((r, i) => {
     const get = (f: Field) => (mapping[f] === null ? '' : (r[mapping[f]] ?? '').trim());
-    const reg = cleanReg(get('reg'));
+    // Lists often show both plates in one cell: AB12 CDE (XYZ 123).
+    const both = /^(.+?)\s*\((.+)\)$/.exec(get('reg'));
+    const reg = cleanReg(both ? both[1]! : get('reg'));
+    let altReg = cleanReg(get('altReg') || (both?.[2] ?? ''));
     const key = regKey(reg);
-    const details = { fleetNo: get('fleetNo'), makeModel: [get('makeModel'), get('model')].filter(Boolean).join(' '), depot: get('depot'), notes: get('notes') };
     const existing = byReg.get(key);
+    const altKey = regKey(altReg);
+    let clash: string | undefined;
+    if (altKey && (altKey === key || seen.has(altKey) || (byReg.has(altKey) && byReg.get(altKey) !== existing))) {
+      if (altKey !== key) clash = altReg;
+      altReg = '';
+    }
+    const details = { altReg, fleetNo: get('fleetNo'), makeModel: [get('makeModel'), get('model')].filter(Boolean).join(' '), depot: get('depot'), notes: get('notes') };
     const kind = !key ? 'no-reg' : seen.has(key) ? 'repeat' : existing ? 'exists' : 'new';
     seen.add(key);
+    if (altReg) seen.add(regKey(altReg));
     return {
-      line: i + (header ? 2 : 1), reg, details, kind, existing,
+      line: i + (header ? 2 : 1), reg, details, kind, existing, clash,
       changes: kind === 'exists' ? DETAILS.filter((d) => details[d] && details[d] !== existing![d]) : [],
     };
   });
@@ -92,5 +105,9 @@ export type Existing = 'keep' | 'fill' | 'replace';
 export function mergeExisting(row: ImportRow, how: Existing): Vehicle | null {
   if (row.kind !== 'exists' || how === 'keep') return null;
   const use = row.changes.filter((c) => how === 'replace' || !row.existing![c]);
-  return use.length ? { ...row.existing!, ...Object.fromEntries(use.map((c) => [c, row.details[c]])) } : null;
+  if (!use.length) return null;
+  const next: Vehicle = { ...row.existing!, ...Object.fromEntries(use.map((c) => [c, row.details[c]])) };
+  // A plate kept in Notes until now has a proper place, so don't show it twice.
+  if (use.includes('altReg') && regKey(next.notes) === regKey(next.altReg)) next.notes = '';
+  return next;
 }

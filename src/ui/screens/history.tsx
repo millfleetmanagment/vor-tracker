@@ -1,12 +1,17 @@
 import { useState } from 'preact/hooks';
 import { jobs, lookup, now } from '../../data/store';
 import { mainReason, timeOff } from '../../domain/jobs';
-import { regKey } from '../../domain/reg';
+import { regKey, regKeys } from '../../domain/reg';
 import { historyCsv } from '../../domain/report';
 import { addDays, dateOf, fmtDateTime, fmtDuration } from '../../domain/time';
-import { DateField, Empty, Page, Plate, ReasonIcon, RegInput } from '../components';
+import { DateField, Empty, Page, Plates, ReasonIcon, RegInput } from '../components';
 import { go } from '../router';
 import { shareCsv } from './daily';
+
+const platesOf = (vehicleId: string) => {
+  const v = lookup.vehicle(vehicleId);
+  return v ? regKeys(v) : [];
+};
 
 export function HistoryPage({ query }: { query: URLSearchParams }) {
   const [limit, setLimit] = useState(40);
@@ -21,7 +26,7 @@ export function HistoryPage({ query }: { query: URLSearchParams }) {
       const date = dateOf(j.returnedAt!);
       return (!f.from || date >= f.from) && (!f.to || date <= f.to) &&
         (!f.reason || j.faults.some((x) => x.categoryName === f.reason)) &&
-        (!f.reg || regKey(lookup.vehicle(j.vehicleId)?.reg ?? '').includes(regKey(f.reg)));
+        (!f.reg || platesOf(j.vehicleId).some((k) => k.includes(regKey(f.reg))));
     })
     .sort((a, b) => b.returnedAt! - a.returnedAt!);
   const average = list.length ? list.reduce((n, j) => n + timeOff(j, 0), 0) / list.length : 0;
@@ -44,7 +49,7 @@ export function HistoryPage({ query }: { query: URLSearchParams }) {
       <div class="list">
         {list.slice(0, limit).map((j) => (
           <button class="card entry" key={j.id} onClick={() => go(`/job/${j.id}`)}>
-            <span class="job-top"><Plate reg={lookup.vehicle(j.vehicleId)?.reg ?? 'Unknown'} /><span class="off"><small>Off road</small>{fmtDuration(timeOff(j, 0))}</span></span>
+            <span class="job-top"><Plates vehicle={lookup.vehicle(j.vehicleId)} /><span class="off"><small>Off road</small>{fmtDuration(timeOff(j, 0))}</span></span>
             <span class="reason"><ReasonIcon id={j.faults[0]?.categoryId} /><b class="grow">{mainReason(j)}{j.faults[0]?.detail && `: ${j.faults[0].detail}`}</b></span>
             <span class="done">{j.fixSummary || 'Work done not recorded'}</span>
             <span class="muted">Returned {fmtDateTime(j.returnedAt!)}</span>

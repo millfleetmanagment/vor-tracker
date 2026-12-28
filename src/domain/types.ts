@@ -5,6 +5,8 @@ export type Priority = 'normal' | 'urgent';
 export interface Vehicle {
   id: string;
   reg: string;
+  /** A private plate the vehicle also carries. Either one finds it. Empty if none. */
+  altReg: string;
   fleetNo: string;
   makeModel: string;
   depot: string;

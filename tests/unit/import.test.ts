@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { guessColumns, mergeExisting, parseTable, planImport } from '../../src/domain/import';
 import { checkPart, outstanding, partStage, readyToFit } from '../../src/domain/parts';
+import { findByReg, searchVehicles } from '../../src/domain/reg';
 import type { Job, Part, Vehicle } from '../../src/domain/types';
 
-const fleet: Vehicle[] = [{ id: '1', reg: 'ZZ12 ABC', fleetNo: 'V1', makeModel: '', depot: 'North', notes: '', archivedAt: null, createdAt: 0 }];
+const fleet: Vehicle[] = [{ id: '1', reg: 'ZZ12 ABC', altReg: '', fleetNo: 'V1', makeModel: '', depot: 'North', notes: '', archivedAt: null, createdAt: 0 }];
 
 describe('import', () => {
   it('reads CSV with quotes, semicolons and pasted tabs', () => {
@@ -14,7 +15,7 @@ describe('import', () => {
   });
   it('matches columns from headings, or finds the reg without them', () => {
     const a = guessColumns(parseTable('Fleet No.,Reg No,Make,Model,Depot\n1,ZZ12ABC,Ford,Transit,N'));
-    expect(a).toEqual({ header: true, mapping: { fleetNo: 0, reg: 1, makeModel: 2, model: 3, depot: 4, notes: null } });
+    expect(a).toEqual({ header: true, mapping: { altReg: null, fleetNo: 0, reg: 1, makeModel: 2, model: 3, depot: 4, notes: null } });
     const b = guessColumns(parseTable('Ford,ZZ12 ABC\nDAF,ZZ13 ABC'));
     expect([b.header, b.mapping.reg]).toEqual([false, 1]);
   });
@@ -30,6 +31,30 @@ describe('import', () => {
     expect(mergeExisting(plan[0]!, 'fill')).toEqual({ ...fleet[0], makeModel: 'Ford' });
     expect(mergeExisting(plan[0]!, 'replace')).toEqual({ ...fleet[0], makeModel: 'Ford', depot: 'South' });
     expect(mergeExisting(plan[1]!, 'replace')).toBeNull();
+  });
+});
+
+describe('private plates', () => {
+  const v = { ...fleet[0]!, id: '2', reg: 'ZZ18 AAA', altReg: 'QQ 702' };
+  const plan = (text: string, saved: Vehicle[] = []) => { const r = parseTable(text); const g = guessColumns(r); return planImport(r, g.header, g.mapping, saved); };
+  it('finds a vehicle by either plate, or by its notes', () => {
+    expect(findByReg([v], 'qq702')).toBe(v);
+    expect(searchVehicles([v], '702')).toEqual([v]);
+    expect(searchVehicles([{ ...v, notes: 'Tail lift' }], 'tail lift')).toHaveLength(1);
+  });
+  it('splits both plates out of one cell or reads their own column', () => {
+    expect(plan('Fleet,Registration\n1,ZZ18 AAA (QQ 702)')[0]).toMatchObject({ reg: 'ZZ18 AAA', kind: 'new', details: { altReg: 'QQ 702' } });
+    expect(plan('Reg,Private plate\nZZ18 AAA,qq 702')[0]!.details.altReg).toBe('QQ 702');
+  });
+  it('fills in the plate and tidies it out of Notes, but keeps other notes', () => {
+    const [row] = plan('Reg,Private plate\nZZ18 AAA,QQ 702', [{ ...v, altReg: '', notes: 'QQ 702' }]);
+    expect(mergeExisting(row!, 'fill')).toMatchObject({ altReg: 'QQ 702', notes: '' });
+    const [other] = plan('Reg,Private plate\nZZ18 AAA,QQ 702', [{ ...v, altReg: '', notes: 'Tail lift' }]);
+    expect(mergeExisting(other!, 'fill')).toMatchObject({ altReg: 'QQ 702', notes: 'Tail lift' });
+  });
+  it('never gives one plate to two vehicles', () => {
+    expect(plan('Reg,Private plate\nZZ19 BBB,QQ 702', [v])[0]).toMatchObject({ kind: 'new', clash: 'QQ 702', details: { altReg: '' } });
+    expect(plan('Reg\nQQ 702', [v])[0]!.kind).toBe('exists');
   });
 });
 

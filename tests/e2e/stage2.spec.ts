@@ -126,7 +126,8 @@ test('updating from an older app keeps every saved record', async ({ page }) => 
   const [d] = await Promise.all([page.waitForEvent('download'), btn(page, 'Back up now').click()]);
   const { readFileSync } = await import('node:fs');
   const file = JSON.parse(readFileSync(await d.path(), 'utf8'));
-  expect(file.version).toBe(3);
+  expect(file.version).toBe(4);
+  expect(file.data.vehicles[0].altReg).toBe('');
   expect(file.data.jobs[0].parts).toEqual([]);
   expect(file.data.photos[0].data).toBe('AQID');
   expect(file.data.categories.map((c: { name: string }) => c.name)).toEqual(['My engine name']);

@@ -122,6 +122,23 @@ test('pasted rows import with a preview, and existing vehicles are never overwri
   await expect(page.getByText('No details yet')).toBeVisible();
 });
 
+test('a private plate can be added, and finds the vehicle everywhere', async ({ page }) => {
+  await page.goto('/');
+  await logNew(page, 'ZZ18 AAA', 'Engine');
+  await page.locator('.plate-link').click();
+  await btn(page, 'Edit details').click();
+  await page.getByLabel(/^Private plate/).fill('qq 702');
+  await btn(page, 'Save').click();
+  await expect(saved(page)).toContainText('saved');
+  await page.goto('/#/');
+  await page.getByRole('searchbox').fill('702');
+  await expect(page.locator('.card.row')).toContainText('ZZ18 AAA');
+  await btn(page, '+ VOR').click();
+  await page.getByLabel('Vehicle').fill('QQ702');
+  await page.locator('.card', { hasText: 'QQ 702' }).click();
+  await expect(page.getByText('is already VOR')).toBeVisible();
+});
+
 test('import reads CSV files and explains Excel workbooks', async ({ page }) => {
   await page.goto('/#/import');
   const file = page.locator('input[type=file]');

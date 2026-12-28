@@ -11,6 +11,11 @@ import { back, go } from './router';
 
 export const Plate = ({ reg, big }: { reg: string; big?: boolean }) => <span class={`plate${big ? ' big' : ''}`}>{reg}</span>;
 
+/** Both plates, if it has a private one. */
+export const Plates = ({ vehicle, big }: { vehicle: Vehicle | undefined; big?: boolean }) => (
+  <span class="plates"><Plate reg={vehicle?.reg ?? 'Unknown'} big={big} />{vehicle?.altReg && <span class="alt"><Plate reg={vehicle.altReg} /></span>}</span>
+);
+
 export type Tone = 'vor' | 'late' | 'ok' | 'plain' | 'urgent' | 'ready';
 export const Tag = ({ tone, children }: { tone: Tone; children: ComponentChildren }) => <span class={`tag ${tone}`}>{children}</span>;
 
@@ -46,7 +51,7 @@ export function JobCard({ job, vehicle }: { job: Job; vehicle: Vehicle | undefin
   return (
     <button class={`card job${late ? ' late' : ''}`} onClick={() => go(`/job/${job.id}`)}>
       <span class="job-top">
-        <Plate reg={vehicle?.reg ?? 'Unknown'} />
+        <Plates vehicle={vehicle} />
         <span class="off"><small>Off road</small>{fmtDuration(timeOff(job, now.value))}</span>
       </span>
       <span class="reason">
@@ -75,7 +80,7 @@ export function JobCard({ job, vehicle }: { job: Job; vehicle: Vehicle | undefin
 export const VehicleRow = ({ vehicle, onPick }: { vehicle: Vehicle; onPick: () => void }) => (
   <button class="card row" onClick={onPick}>
     <span class="grow">
-      <Plate reg={vehicle.reg} />
+      <Plates vehicle={vehicle} />
       <span class="muted">{[vehicle.fleetNo, vehicle.makeModel, vehicle.depot].filter(Boolean).join(', ') || 'No details yet'}</span>
     </span>
     <VehicleTag vehicle={vehicle} />

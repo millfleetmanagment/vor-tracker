@@ -259,3 +259,7 @@ i.due { background: var(--late); color: #241700; }
 .cal i.due { color: #241700; }
 .cal .future { background: none; color: var(--muted); }
 .day-section.late > h2 { border-color: var(--late); }
+
+.plates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.alt { display: inline-flex; }
+.alt .plate { font-size: 18px; padding: 0 7px 1px; }

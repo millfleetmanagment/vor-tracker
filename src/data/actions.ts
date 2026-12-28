@@ -19,16 +19,16 @@ const log = (jobId: string, text: string): Change => {
 };
 const putJob = (put: Job): Change => ({ table: 'jobs', put });
 
-export type VehicleFields = Pick<Vehicle, 'reg' | 'fleetNo' | 'makeModel' | 'depot' | 'notes'>;
+export type VehicleFields = Pick<Vehicle, 'reg' | 'altReg' | 'fleetNo' | 'makeModel' | 'depot' | 'notes'>;
 export function newVehicle(f: Partial<VehicleFields> & { reg: string }): Vehicle {
   return {
-    id: uid(), reg: cleanReg(f.reg), fleetNo: f.fleetNo?.trim() ?? '', makeModel: f.makeModel?.trim() ?? '',
+    id: uid(), reg: cleanReg(f.reg), altReg: cleanReg(f.altReg ?? ''), fleetNo: f.fleetNo?.trim() ?? '', makeModel: f.makeModel?.trim() ?? '',
     depot: f.depot?.trim() ?? '', notes: f.notes?.trim() ?? '', archivedAt: null, createdAt: Date.now(),
   };
 }
 export const addVehicle = (v: Vehicle) => commit([{ table: 'vehicles', put: v }], `${v.reg} added`);
 export function editVehicle(v: Vehicle, f: VehicleFields) {
-  const put = { ...v, ...f, reg: cleanReg(f.reg), fleetNo: f.fleetNo.trim(), makeModel: f.makeModel.trim(), depot: f.depot.trim(), notes: f.notes.trim() };
+  const put = { ...v, ...f, reg: cleanReg(f.reg), altReg: cleanReg(f.altReg), fleetNo: f.fleetNo.trim(), makeModel: f.makeModel.trim(), depot: f.depot.trim(), notes: f.notes.trim() };
   return commit([{ table: 'vehicles', put }], `${put.reg} saved`);
 }
 export const setArchived = (v: Vehicle, archived: boolean) =>

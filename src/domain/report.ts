@@ -14,7 +14,7 @@ export function statusOn(events: JobEvent[], at: number): string {
   const s = statusAt(events, at);
   return STATUS_LABEL[s?.status ?? 'diagnosis'] + (s?.status === 'external' && s.garage ? ` (${s.garage})` : '');
 }
-const name = (v: Vehicle | undefined) => `${v?.reg ?? 'Unknown'}${v?.fleetNo ? ` (${v.fleetNo})` : ''}`;
+const name = (v: Vehicle | undefined) => `${v?.reg ?? 'Unknown'}${v?.altReg ? ` / ${v.altReg}` : ''}${v?.fleetNo ? ` (${v.fleetNo})` : ''}`;
 const faults = (job: Job) => job.faults.map(faultLabel).join('; ') || 'Not recorded';
 
 export function vorListText(open: Job[], look: Lookup, now: number): string {
@@ -79,8 +79,8 @@ export function toCsv(rows: Cell[][]): string {
 const ukDate = (d: string) => d.split('-').reverse().join('/');
 const ukTime = (t: number | null) => (t === null ? '' : `${ukDate(dateOf(t))} ${timeOf(t)}`);
 const hours = (ms: number) => Math.round(ms / 360_000) / 10;
-const vehicleCells = (v: Vehicle | undefined): Cell[] => [v?.reg ?? 'Unknown', v?.fleetNo ?? '', v?.makeModel ?? '', v?.depot ?? ''];
-const VEHICLE_HEAD = ['Registration', 'Fleet number', 'Make and model', 'Depot'];
+const vehicleCells = (v: Vehicle | undefined): Cell[] => [v?.reg ?? 'Unknown', v?.altReg ?? '', v?.fleetNo ?? '', v?.makeModel ?? '', v?.depot ?? ''];
+const VEHICLE_HEAD = ['Registration', 'Private plate', 'Fleet number', 'Make and model', 'Depot'];
 
 /** One row per date. */
 export const dayTotalsCsv = (days: Day[], note: (date: string) => string): string =>

@@ -8,7 +8,7 @@ import { byUrgency, faultLabel, timeOff } from '../../domain/jobs';
 import { dayDetailCsv, dayReportText, dayTotalsCsv, statusOn } from '../../domain/report';
 import { addDays, dateOf, fmtDate, fmtDuration, isDate, timeOf } from '../../domain/time';
 import type { Job } from '../../domain/types';
-import { Area, copyText, DateField, Icon, Page, Plate, ReasonIcon, Tag, useDraft } from '../components';
+import { Area, copyText, DateField, Icon, Page, Plates, ReasonIcon, Tag, useDraft } from '../components';
 import { back, go, parsePath, path } from '../router';
 
 const LEFT = 'M15 5l-7 7 7 7';
@@ -17,7 +17,7 @@ const RIGHT = 'M9 5l7 7-7 7';
 function Entry({ job, children, side }: { job: Job; children?: ComponentChildren; side: ComponentChildren }) {
   return (
     <button class="card entry" onClick={() => go(`/job/${job.id}`)}>
-      <span class="job-top"><Plate reg={lookup.vehicle(job.vehicleId)?.reg ?? 'Unknown'} /><span class="off">{side}</span></span>
+      <span class="job-top"><Plates vehicle={lookup.vehicle(job.vehicleId)} /><span class="off">{side}</span></span>
       <span class="reason"><ReasonIcon id={job.faults[0]?.categoryId} /><span class="grow">{job.faults.map((f) => <b key={f.id}>{faultLabel(f)}</b>)}</span></span>
       {children}
     </button>

@@ -2,9 +2,9 @@ import { useState } from 'preact/hooks';
 import { addVehicle, deleteVehicle, editVehicle, newVehicle, setArchived, type VehicleFields } from '../../data/actions';
 import { db, jobs, now, openJobByVehicle, vehicles } from '../../data/store';
 import { mainReason, timeOff } from '../../domain/jobs';
-import { findByReg } from '../../domain/reg';
+import { findByReg, regKey } from '../../domain/reg';
 import { fmtDateTime, fmtDuration } from '../../domain/time';
-import { Area, confirmFirst, Empty, JobCard, Page, Plate, RegInput, Text, useDraft, VehicleRow, VehicleTag } from '../components';
+import { Area, confirmFirst, Empty, JobCard, Page, Plates, RegInput, Text, useDraft, VehicleRow, VehicleTag } from '../components';
 import { back, go, parsePath, path } from '../router';
 
 const depots = () => [...new Set(vehicles.value.map((v) => v.depot).filter(Boolean))].sort();
@@ -50,13 +50,15 @@ export function Fleet() {
 export function VehicleForm({ id }: { id?: string }) {
   const existing = id ? db.value.vehicles.get(id) : undefined;
   const { value: f, update, clear, banner } = useDraft<VehicleFields>(`vehicle:${id ?? 'new'}`, () => ({
-    reg: existing?.reg ?? '', fleetNo: existing?.fleetNo ?? '', makeModel: existing?.makeModel ?? '', depot: existing?.depot ?? '', notes: existing?.notes ?? '',
+    reg: existing?.reg ?? '', altReg: existing?.altReg ?? '', fleetNo: existing?.fleetNo ?? '', makeModel: existing?.makeModel ?? '', depot: existing?.depot ?? '', notes: existing?.notes ?? '',
   }));
   const [error, setError] = useState<string | null>(null);
   if (id && !existing) return <Missing what="vehicle" />;
-  const twin = findByReg(vehicles.value.filter((v) => v.id !== id), f.reg);
+  const others = vehicles.value.filter((v) => v.id !== id);
+  const twin = findByReg(others, f.reg) ?? findByReg(others, f.altReg);
   const save = async () => {
     if (!f.reg.trim()) return setError('Enter the registration.');
+    if (regKey(f.reg) === regKey(f.altReg)) return setError('Both plates are the same. Leave the private plate blank.');
     if (twin) return setError(`${twin.reg} is already in the fleet${twin.archivedAt ? ' (archived)' : ''}.`);
     const added = newVehicle(f);
     if (!(await (existing ? editVehicle(existing, f) : addVehicle(added)))) return;
@@ -69,6 +71,7 @@ export function VehicleForm({ id }: { id?: string }) {
       {banner}
       <RegInput label="Registration" value={f.reg} onValue={(reg) => { setError(null); update({ reg }); }} />
       {twin && <div class="notice"><span>{twin.reg} is already in the fleet.</span><button class="btn small" onClick={() => go(`/vehicle/${twin.id}`)}>Open</button></div>}
+      <RegInput label="Private plate (if it has one)" value={f.altReg} onValue={(altReg) => { setError(null); update({ altReg }); }} />
       <Text label="Fleet number" value={f.fleetNo} onValue={(fleetNo) => update({ fleetNo })} />
       <Text label="Make and model" value={f.makeModel} onValue={(makeModel) => update({ makeModel })} />
       <Text label="Depot" value={f.depot} onValue={(depot) => update({ depot })} suggestions={depots()} />
@@ -89,7 +92,7 @@ export function VehiclePage({ id }: { id: string }) {
   const total = all.reduce((sum, j) => sum + timeOff(j, now.value), 0);
   const past = all.filter((j) => j !== open);
   return (
-    <Page title={<><Plate reg={v.reg} big /> <VehicleTag vehicle={v} /></>} fallback="/fleet"
+    <Page title={<><Plates vehicle={v} big /> <VehicleTag vehicle={v} /></>} fallback="/fleet"
       action={v.archivedAt
         ? <button class="btn primary" onClick={() => void setArchived(v, false)}>Bring back to fleet</button>
         : open ? <button class="btn go" onClick={() => go(`/job/${open.id}/fix`)}>Mark fixed</button>

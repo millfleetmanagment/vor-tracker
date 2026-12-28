@@ -6,7 +6,7 @@ import { checkPart, outstanding, partLabel, partStage, readyToFit, STAGE_LABEL }
 import { partsText } from '../../domain/report';
 import { dateOf, fmtDate } from '../../domain/time';
 import type { Job, Part, PartStage } from '../../domain/types';
-import { Choice, confirmFirst, copyText, DateField, Empty, Page, Plate, Tag, Text, useDraft } from '../components';
+import { Choice, confirmFirst, copyText, DateField, Empty, Page, Plates, Tag, Text, useDraft } from '../components';
 import { back, go } from '../router';
 import { Missing } from './fleet';
 
@@ -24,7 +24,7 @@ function PartCard({ job, part, showVehicle }: { job: Job; part: Part; showVehicl
   return (
     <div class={`card part ${stage}`}>
       <button class="part-main" aria-label={`Edit ${part.name}`} onClick={() => go(`/job/${job.id}/part/${part.id}`)}>
-        {showVehicle && <span class="job-top"><Plate reg={lookup.vehicle(job.vehicleId)?.reg ?? 'Unknown'} />{job.priority === 'urgent' && <Tag tone="urgent">Urgent</Tag>}</span>}
+        {showVehicle && <span class="job-top"><Plates vehicle={lookup.vehicle(job.vehicleId)} />{job.priority === 'urgent' && <Tag tone="urgent">Urgent</Tag>}</span>}
         <b>{part.qty > 1 && `${part.qty} × `}{part.name}</b>
         {(part.partNo || part.supplier) && <span>{[part.partNo, part.supplier].filter(Boolean).join(', ')}</span>}
         <span class="muted">{when(part)}</span>
@@ -60,7 +60,7 @@ export function PartsScreen() {
           <div class="list">
             {ready.map((j) => (
               <button class="card entry" key={j.id} onClick={() => go(`/job/${j.id}`)}>
-                <span class="job-top"><Plate reg={lookup.vehicle(j.vehicleId)?.reg ?? 'Unknown'} /><Tag tone="ready">Ready to fit</Tag></span>
+                <span class="job-top"><Plates vehicle={lookup.vehicle(j.vehicleId)} /><Tag tone="ready">Ready to fit</Tag></span>
                 <span>{j.parts.map(partLabel).join(', ')}</span>
               </button>
             ))}

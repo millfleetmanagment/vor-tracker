@@ -6,7 +6,7 @@ import { checkTimes, quickDates } from '../../domain/jobs';
 import { cleanReg, findByReg, regKey, searchVehicles } from '../../domain/reg';
 import { fromInput, thisMinute, toInput } from '../../domain/time';
 import type { Job, Priority, Vehicle } from '../../domain/types';
-import { Area, Choice, DateField, DateTime, Page, Plate, ReasonIcon, RegInput, Text, useDraft, VehicleRow } from '../components';
+import { Area, Choice, DateField, DateTime, Page, Plate, Plates, ReasonIcon, RegInput, Text, useDraft, VehicleRow } from '../components';
 import { go } from '../router';
 import { Photos } from './photos';
 
@@ -93,7 +93,7 @@ export function LogVor({ query }: { query: URLSearchParams }) {
       {banner}
       {picked ? (
         <div class="picked">
-          <Plate reg={picked} big />
+          {vehicle ? <Plates vehicle={vehicle} big /> : <Plate reg={picked} big />}
           <span class="muted grow">{vehicle ? vehicle.makeModel : 'New vehicle'}</span>
           <button class="btn small" onClick={() => set({ vehicleId: '', newReg: '' })}>Change</button>
         </div>
@@ -102,7 +102,7 @@ export function LogVor({ query }: { query: URLSearchParams }) {
           <RegInput label="Vehicle" placeholder="Last 3 of reg" enterkeyhint="search" value={f.search} onValue={(search) => set({ search })} />
           <div class="list">
             {found.slice(0, 6).map((v) => v.archivedAt
-              ? <div class="card row" key={v.id}><span class="grow"><Plate reg={v.reg} /><span class="muted">Archived</span></span>
+              ? <div class="card row" key={v.id}><span class="grow"><Plates vehicle={v} /><span class="muted">Archived</span></span>
                   <button class="btn small" onClick={() => void setArchived(v, false).then((ok) => { if (ok) choose(v); })}>Bring back</button></div>
               : <VehicleRow key={v.id} vehicle={v} onPick={() => choose(v)} />)}
           </div>

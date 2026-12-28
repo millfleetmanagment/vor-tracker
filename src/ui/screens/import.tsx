@@ -5,7 +5,7 @@ import { FIELDS, guessColumns, mergeExisting, parseTable, planImport, type Detai
 import { Area, Choice, Page, Plate, Tag, useDraft } from '../components';
 import { go } from '../router';
 
-const DETAIL_LABEL: Record<keyof Details, string> = { fleetNo: 'Fleet number', makeModel: 'Make and model', depot: 'Depot', notes: 'Notes' };
+const DETAIL_LABEL: Record<keyof Details, string> = { altReg: 'Private plate', fleetNo: 'Fleet number', makeModel: 'Make and model', depot: 'Depot', notes: 'Notes' };
 
 /** Excel on Windows often saves CSVs in an older encoding, so fall back to it. */
 async function readText(file: File): Promise<string> {
@@ -99,6 +99,7 @@ export function ImportPage() {
                         {r.kind === 'new' ? <Tag tone="ok">New</Tag> : r.kind === 'exists' ? <Tag tone="late">{next ? 'Will update' : r.existing!.archivedAt ? 'In fleet, archived' : 'In fleet, no change'}</Tag> : <Tag tone="plain">{r.kind === 'repeat' ? 'Repeat, left out' : 'No reg, left out'}</Tag>}
                       </span>
                       {r.kind !== 'exists' && <span>{Object.values(r.details).filter(Boolean).join(', ') || 'No other details'}</span>}
+                      {r.clash && <span>Private plate {r.clash} is already on another vehicle, so it's left out.</span>}
                       {r.changes.map((c) => <span key={c}>{DETAIL_LABEL[c]}: {r.existing![c] || 'blank'} {next && next[c] !== r.existing![c] ? '→' : 'kept, list says'} {r.details[c]}</span>)}
                     </div>
                   );
