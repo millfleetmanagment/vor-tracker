@@ -11,10 +11,12 @@ import { EventPage, FaultPage, FixPage, JobEdit, JobPage, StatusPage } from './s
 import { LogVor } from './screens/log';
 import { BackupPage, HelpPage, More, ReasonsPage } from './screens/more';
 import { CalendarPage, DailyLog, ExportPage } from './screens/daily';
+import { CatalogueForm, CataloguePage } from './screens/catalogue';
 import { HistoryPage } from './screens/history';
 import { ImportPage } from './screens/import';
 import { PartPage, PartsScreen } from './screens/parts';
 import { PhotoPage } from './screens/photos';
+import { StatsPage } from './screens/stats';
 import { NotePage, NotesPage } from './screens/notes';
 
 const TABS: { to: string; label: string; icon: string; screen: ComponentType }[] = [
@@ -84,6 +86,8 @@ function Screen() {
   if (a === 'import') return <ImportPage />;
   if (a === 'export') return <ExportPage />;
   if (a === 'history') return <HistoryPage query={query} />;
+  if (a === 'catalogue') return id ? <CatalogueForm key={key} id={id} model={query.get('m')} /> : <CataloguePage key={key} model={query.get('m')} />;
+  if (a === 'stats') return <StatsPage />;
   if (a === 'notes') return id ? <NotePage key={key} id={id} /> : <NotesPage />;
   if (a === 'backup') return <BackupPage />;
   if (a === 'reasons') return <ReasonsPage />;

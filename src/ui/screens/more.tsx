@@ -35,6 +35,7 @@ export function More() {
       <div class="list">
         <Item icon="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" title="Notes" text={notes.value.length ? `${notes.value.length} saved` : 'Anything worth remembering'} to="/notes" />
         <Item icon="M12 7v5l3.500 2M3.500 12a8.500 8.500 0 1 0 2.500-6L3.500 8.500M3.500 4v4.500H8" title="History" text="Closed jobs, with filters and export" to="/history" />
+        <Item icon="M5 20V10M12 20V4M19 20v-7M3 20h18" title="Stats" text="Reasons, averages and worst vehicles" to="/stats" />
         <Item icon="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" title="Calendar" text="What went VOR and returned each day" to="/calendar" />
         <Item icon="M12 3v12M7 10l5 5 5-5M4 20h16" title="Export daily log" text="Any dates, as a spreadsheet file" to="/export" />
         <button class="card row" onClick={() => go('/backup')}><Icon d="M4 7c0-5 16-5 16 0v10c0 5-16 5-16 0zM4 7c0 5 16 5 16 0M4 12c0 5 16 5 16 0" /><span class="grow"><b>Backup and restore</b><span class="muted">{backupDue() ?? (last ? `Last backed up ${fmtDateTime(last)}` : 'Not backed up yet')}</span></span></button>

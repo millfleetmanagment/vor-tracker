@@ -14,6 +14,7 @@ const sample = (): Snapshot => ({
   categories: [{ id: 'c1', name: 'Engine', order: 0, hidden: false }],
   dayNotes: [{ id: '2026-12-28', text: 'Quiet' }],
   notes: [{ id: 'n1', text: 'Torque', pinned: true, createdAt: 1, updatedAt: 2 }],
+  catalogue: [{ id: 'k1', name: 'Shells', partNo: 'X1', supplier: 'S', notes: '', models: ['Van'], createdAt: 1 }],
   photos: [{ id: 'p1', jobId: 'j1', type: 'image/jpeg', createdAt: 12, data: Uint8Array.from({ length: 70_000 }, (_, i) => i % 256).buffer }],
   meta: [{ id: 'dataVersion', value: 1 }],
 });
@@ -35,8 +36,10 @@ describe('backup file', () => {
     delete f.data.jobs[0].parts;
     delete f.data.vehicles[0].altReg;
     delete f.counts.notes;
+    delete f.data.catalogue;
+    delete f.counts.catalogue;
     const { data } = decodeBackup(JSON.stringify(f));
-    expect(data).toEqual({ ...sample(), notes: [], jobs: [{ ...sample().jobs[0], parts: [] }] });
+    expect(data).toEqual({ ...sample(), notes: [], catalogue: [], jobs: [{ ...sample().jobs[0], parts: [] }] });
   });
   const broken = (change: (f: any) => void) => {
     const f = JSON.parse(encodeBackup(sample(), 99).join(''));

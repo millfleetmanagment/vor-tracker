@@ -56,8 +56,9 @@ test('drafts survive a reload and dates are checked in London time', async ({ pa
   await page.getByLabel('Vehicle').fill('ZZ12 ABC');
   await btn(page, /^Add ZZ12/).click();
   await btn(page, 'Other').click();
-  const london = await page.evaluate(() => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(Date.now() - 60_000)).slice(0, 2));
-  expect((await page.getByLabel('Off road from').inputValue()).slice(11, 13)).toBe(london);
+  // Two hours are allowed, in case the clock strikes while the test runs.
+  const london = await page.evaluate(() => [0, 60_000].map((ago) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }).format(new Date(Date.now() - ago)).slice(0, 2)));
+  expect(london).toContain((await page.getByLabel('Off road from').inputValue()).slice(11, 13));
   await page.reload();
   await expect(page.getByText('Your unsaved typing is back.')).toBeVisible();
   await expect(btn(page, 'Other')).toHaveAttribute('aria-pressed', 'true');
@@ -163,7 +164,7 @@ test('every control is at least 48px tall and nothing scrolls sideways', async (
   await page.goto('/#/');
   await page.locator('.job').first().click();
   const jobPath = new URL(page.url()).hash.slice(1);
-  for (const path of ['/', '/fleet', '/more', '/log', '/log?past=1', '/backup', '/reasons', '/vehicle/new', '/help', '/daily', '/calendar', '/export', '/history', '/notes', '/notes/new', '/import', '/parts', `${jobPath}/part/new`, jobPath, `${jobPath}/fix`, `${jobPath}/status`, `${jobPath}/fault`, `${jobPath}/edit`]) {
+  for (const path of ['/', '/fleet', '/more', '/log', '/log?past=1', '/backup', '/reasons', '/vehicle/new', '/help', '/daily', '/calendar', '/export', '/history', '/notes', '/notes/new', '/import', '/parts', '/stats', '/catalogue', '/catalogue/new', `${jobPath}/part/new`, jobPath, `${jobPath}/fix`, `${jobPath}/status`, `${jobPath}/fault`, `${jobPath}/edit`]) {
     await page.goto(`/#${path}`);
     await expect(page.locator('h1').first()).toBeVisible();
     const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, select, summary, .tick, input:not([type=checkbox])')]

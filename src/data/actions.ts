@@ -4,7 +4,7 @@ import { partLabel, partStage, STAGE_LABEL } from '../domain/parts';
 import { cleanReg } from '../domain/reg';
 import { fmtDate, fmtDateTime } from '../domain/time';
 import {
-  STATUS_LABEL, type Fault, type Job, type JobEvent, type LogEvent, type Note, type NoteEvent, type Part, type Photo, type StatusEvent, type Vehicle,
+  STATUS_LABEL, type CatalogueItem, type Fault, type Job, type JobEvent, type LogEvent, type Note, type NoteEvent, type Part, type Photo, type StatusEvent, type Vehicle,
 } from '../domain/types';
 import { buildSample } from './sample';
 import { commit, db, eventsFor, jobs, photoOwners, photosFor, vehicles } from './store';
@@ -91,8 +91,8 @@ const statusChange = (jobId: string, status: StatusEvent['status']): Change => {
   const t = Date.now();
   return { table: 'events', put: { id: uid(), jobId, at: t, loggedAt: t, type: 'status', status, garage: '', sentOn: null } };
 };
-/** Adds or updates a part. `awaiting` also moves the job to Awaiting parts. */
-export function savePart(job: Job, part: Part, awaiting = false) {
+/** Adds or updates a part. `awaiting` also moves the job to Awaiting parts. `keep` goes in the catalogue in the same save. */
+export function savePart(job: Job, part: Part, awaiting = false, keep?: CatalogueItem) {
   const old = job.parts.find((p) => p.id === part.id);
   const parts = old ? job.parts.map((p) => (p.id === part.id ? part : p)) : [...job.parts, part];
   const stage = partStage(part);
@@ -100,12 +100,14 @@ export function savePart(job: Job, part: Part, awaiting = false) {
   const what = `${partLabel(part)}${part.supplier ? `, ${part.supplier}` : ''}`;
   const text = !old || partStage(old) !== stage ? `Part ${STAGE_LABEL[stage].toLowerCase()} ${fmtDate(on)}: ${what}` : `Part details changed: ${what}`;
   return commit(
-    [putJob({ ...job, parts }), log(job.id, text), ...(awaiting ? [statusChange(job.id, 'parts')] : [])],
+    [putJob({ ...job, parts }), log(job.id, text), ...(awaiting ? [statusChange(job.id, 'parts')] : []), ...(keep ? [{ table: 'catalogue', put: keep } as Change] : [])],
     old && partStage(old) === stage ? 'Part saved' : `${part.name}: ${STAGE_LABEL[stage].toLowerCase()}`,
   );
 }
 export const removePart = (job: Job, part: Part) =>
   commit([putJob({ ...job, parts: job.parts.filter((p) => p.id !== part.id) }), log(job.id, `Part removed: ${partLabel(part)}`)], 'Part removed');
+export const saveCatalogueItem = (put: CatalogueItem) => commit([{ table: 'catalogue', put }], `${put.partNo} saved to catalogue`);
+export const deleteCatalogueItem = (i: CatalogueItem) => commit([{ table: 'catalogue', del: i.id }], `${i.partNo} deleted from catalogue`);
 export const startRepair = (job: Job) => commit([statusChange(job.id, 'repair')], 'Status: In repair');
 
 export const addPhotos = (photos: Photo[]) =>

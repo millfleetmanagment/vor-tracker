@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import { addVehicle, deleteVehicle, editVehicle, newVehicle, setArchived, type VehicleFields } from '../../data/actions';
-import { db, jobs, now, openJobByVehicle, vehicles } from '../../data/store';
+import { catalogue, db, jobs, now, openJobByVehicle, vehicles } from '../../data/store';
 import { mainReason, timeOff } from '../../domain/jobs';
+import { fits } from '../../domain/catalogue';
 import { findByReg, regKey } from '../../domain/reg';
 import { fmtDateTime, fmtDuration } from '../../domain/time';
 import { Area, confirmFirst, Empty, JobCard, Page, Plates, RegInput, Text, useDraft, VehicleRow, VehicleTag } from '../components';
@@ -119,6 +120,7 @@ export function VehiclePage({ id }: { id: string }) {
         </div>
       ) : <p class="muted">{open ? 'No earlier VORs.' : 'This vehicle has never been VOR.'}</p>}
       <div class="stack">
+        {v.makeModel && <button class="btn" onClick={() => go(`/catalogue?m=${encodeURIComponent(v.makeModel)}`)}>Parts for this model ({catalogue.value.filter((i) => fits(i, v.makeModel)).length})</button>}
         <button class="btn" onClick={() => go(`/vehicle/${id}/edit`)}>Edit details</button>
         {!v.archivedAt && <button class="btn" disabled={Boolean(open)} onClick={() => void setArchived(v, true)}>Archive vehicle</button>}
         {open && <p class="muted">You can archive this vehicle once its VOR is marked fixed.</p>}

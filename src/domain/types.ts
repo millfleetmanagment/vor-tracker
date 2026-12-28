@@ -106,6 +106,17 @@ export interface Note {
   createdAt: number;
   updatedAt: number;
 }
+/** A part number worth keeping. Adding one to a VOR copies it, so later edits never alter old records. */
+export interface CatalogueItem {
+  id: string;
+  name: string;
+  partNo: string;
+  supplier: string;
+  notes: string;
+  /** Makes and models it fits. Empty means any vehicle. */
+  models: string[];
+  createdAt: number;
+}
 export interface Photo {
   id: string;
   jobId: string;
@@ -125,6 +136,7 @@ export interface Tables {
   categories: Category;
   dayNotes: DayNote;
   notes: Note;
+  catalogue: CatalogueItem;
   photos: Photo;
   meta: Meta;
 }

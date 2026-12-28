@@ -3,8 +3,8 @@ import { isDate } from './time';
 import { STATUSES, type Snapshot, type TableName } from './types';
 
 /** Bump when record shapes change, and add a step to `migrate`. Used for saved data and old backups alike. */
-export const DATA_VERSION = 4;
-export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'notes', 'photos', 'meta'];
+export const DATA_VERSION = 5;
+export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'notes', 'catalogue', 'photos', 'meta'];
 const FORMAT = 'vor-tracker-backup';
 
 export interface Backup {
@@ -16,10 +16,13 @@ export interface Backup {
 export function migrate(data: Snapshot, fromVersion: number): Snapshot {
   if (fromVersion > DATA_VERSION) throw new Error('This data was saved by a newer version of the app. Update the app first.');
   // Version 2 added notes. Version 3 added parts to each job. Version 4 added private plates.
+  // Version 5 added the parts catalogue.
   return {
     ...data,
     vehicles: data.vehicles.map((v) => (v ? { ...v, altReg: v.altReg ?? '' } : v)),
-    notes: data.notes ?? [], jobs: data.jobs.map((j) => (j ? { ...j, parts: j.parts ?? [] } : j)),
+    notes: data.notes ?? [],
+    catalogue: data.catalogue ?? [],
+    jobs: data.jobs.map((j) => (j ? { ...j, parts: j.parts ?? [] } : j)),
   };
 }
 
@@ -86,6 +89,7 @@ const VALID: Record<TableName, (r: Rec) => boolean> = {
   categories: (r) => str(r.name) && num(r.order) && typeof r.hidden === 'boolean',
   dayNotes: (r) => isDate(r.id) && str(r.text),
   notes: (r) => str(r.text) && typeof r.pinned === 'boolean' && num(r.createdAt) && num(r.updatedAt),
+  catalogue: (r) => [r.name, r.partNo, r.supplier, r.notes].every(str) && Array.isArray(r.models) && r.models.every(str) && num(r.createdAt),
   photos: (r) => str(r.jobId) && str(r.type) && num(r.createdAt) && str(r.data),
   meta: (r) => ['string', 'number', 'boolean'].includes(typeof r.value),
 };
@@ -107,6 +111,7 @@ export function decodeBackup(text: string): Backup {
   const counts = file.counts as Record<string, number> | undefined;
   for (const t of TABLES) {
     if (t === 'notes' && (file.version as number) < 2) continue;
+    if (t === 'catalogue' && (file.version as number) < 5) continue;
     const rows = raw?.[t];
     if (!Array.isArray(rows) || rows.length !== counts?.[t]) throw new Error(`This backup is damaged: ${t} are incomplete.`);
   }

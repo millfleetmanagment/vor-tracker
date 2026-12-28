@@ -263,3 +263,24 @@ i.due { background: var(--late); color: #241700; }
 .plates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .alt { display: inline-flex; }
 .alt .plate { font-size: 18px; padding: 0 7px 1px; }
+
+/* Stats */
+.sum.three { grid-template-columns: repeat(3, 1fr); }
+.hbars { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.hbars li { display: flex; align-items: center; gap: 12px; }
+.hbars .icon { color: var(--muted); }
+.hbars .grow { display: flex; flex-direction: column; gap: 3px; }
+.hbars i { height: 12px; min-width: 4px; background: var(--vor); border-radius: 0 4px 4px 0; }
+.hbar-top { display: flex; justify-content: space-between; gap: 10px; }
+.times { text-align: center; font-size: 16px; line-height: 1.1; }
+.times b { display: block; font-size: 32px; }
+.bars.six { grid-template-columns: repeat(6, 1fr); }
+.bars.six button { min-height: 136px; }
+.bars.six i { width: 24px; }
+
+/* Parts catalogue */
+.part-no { font-size: 21px; font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
+.pickpart { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; }
+.late-text { font-weight: 600; }
+fieldset.ticks { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.tick small { display: block; }

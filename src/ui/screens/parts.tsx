@@ -1,17 +1,18 @@
 import { useState } from 'preact/hooks';
 import { currentStatus, removePart, savePart, startRepair, uid } from '../../data/actions';
-import { db, jobs, lookup, now, openJobs } from '../../data/store';
+import { catalogue, db, jobs, lookup, now, openJobs } from '../../data/store';
+import { findByPartNo, fits } from '../../domain/catalogue';
 import { byUrgency } from '../../domain/jobs';
 import { checkPart, outstanding, partLabel, partStage, readyToFit, STAGE_LABEL } from '../../domain/parts';
 import { partsText } from '../../domain/report';
 import { dateOf, fmtDate } from '../../domain/time';
 import type { Job, Part, PartStage } from '../../domain/types';
-import { Choice, confirmFirst, copyText, DateField, Empty, Page, Plates, Tag, Text, useDraft } from '../components';
+import { Choice, confirmFirst, copyText, DateField, Empty, Icon, Page, Plates, Tag, Text, useDraft } from '../components';
 import { back, go } from '../router';
+import { CataloguePick, suppliers } from './catalogue';
 import { Missing } from './fleet';
 
 const allParts = () => jobs.value.flatMap((j) => j.parts);
-const suppliers = () => [...new Set(allParts().map((p) => p.supplier).filter(Boolean))].sort();
 const names = () => [...new Set(allParts().map((p) => p.name))].sort();
 
 const when = (p: Part) =>
@@ -36,6 +37,13 @@ function PartCard({ job, part, showVehicle }: { job: Job; part: Part; showVehicl
   );
 }
 
+const CatalogueLink = () => (
+  <button class="card row" onClick={() => go('/catalogue')}>
+    <Icon d="M4 4.500h6a2 2 0 0 1 2 2V20a2 2 0 0 0-2-2H4zM20 4.500h-6a2 2 0 0 0-2 2V20a2 2 0 0 1 2-2h6z" />
+    <span class="grow"><b>Parts catalogue</b><span class="muted">{catalogue.value.length ? `${catalogue.value.length} saved part ${catalogue.value.length === 1 ? 'number' : 'numbers'}` : 'Save the part numbers you use'}</span></span>
+  </button>
+);
+
 export function PartsScreen() {
   const open = [...openJobs.value].sort(byUrgency);
   const group = (stage: PartStage) => open.flatMap((job) => job.parts.filter((p) => partStage(p) === stage).map((part) => ({ job, part })));
@@ -43,7 +51,7 @@ export function PartsScreen() {
   const ordered = group('ordered');
   const ready = open.filter(readyToFit);
   if (!needed.length && !ordered.length && !ready.length) {
-    return <><h1>Parts</h1><Empty title="No parts outstanding"><p>Open a VOR and tap "Add a part". Everything you're waiting for shows up here.</p></Empty></>;
+    return <><h1>Parts</h1><CatalogueLink /><Empty title="No parts outstanding"><p>Open a VOR and tap "Add a part". Everything you're waiting for shows up here.</p></Empty></>;
   }
   const section = (title: string, list: typeof needed, none: string) => (
     <section class="day-section">
@@ -54,6 +62,7 @@ export function PartsScreen() {
   return (
     <>
       <div class="section-head"><h1>Parts</h1><button class="btn small" onClick={() => void copyText(partsText(open, lookup, Date.now()), 'Parts list copied')}>Copy parts list</button></div>
+      <CatalogueLink />
       {ready.length > 0 && (
         <section class="day-section">
           <h2>Ready to fit <span class="num">{ready.length}</span></h2>
@@ -100,7 +109,7 @@ export function PartPage({ id, partId }: { id: string; partId: string }) {
   const status = job ? (currentStatus(job)?.status ?? 'diagnosis') : 'diagnosis';
   const { value: f, update, clear, banner } = useDraft(`part:${id}:${partId}`, () => ({
     name: old?.name ?? '', partNo: old?.partNo ?? '', qty: String(old?.qty ?? 1), supplier: old?.supplier ?? '', stage: (old ? partStage(old) : 'needed') as PartStage,
-    neededOn: old?.neededOn ?? today, orderedOn: old?.orderedOn ?? '', arrivedOn: old?.arrivedOn ?? '', awaiting: !old && status === 'diagnosis',
+    neededOn: old?.neededOn ?? today, orderedOn: old?.orderedOn ?? '', arrivedOn: old?.arrivedOn ?? '', awaiting: !old && status === 'diagnosis', keep: false,
   }));
   const [error, setError] = useState<string | null>(null);
   if (!job || (partId !== 'new' && !old)) return <Missing what="part" />;
@@ -112,6 +121,10 @@ export function PartPage({ id, partId }: { id: string; partId: string }) {
   });
   const qty = Number(f.qty);
   const canAwait = !old && job.returnedAt === null && status !== 'parts' && f.stage !== 'arrived';
+  const model = db.value.vehicles.get(job.vehicleId)?.makeModel ?? '';
+  const known = findByPartNo(catalogue.value, f.partNo);
+  // Offered when the number is new, or is saved but not for this make and model.
+  const canKeep = f.partNo.trim() !== '' && f.name.trim() !== '' && (!known || !fits(known, model)) && (!known || model !== '');
   const save = async () => {
     if (!f.neededOn) return setError('Enter the date it was needed.');
     if (f.stage === 'ordered' && !f.orderedOn) return setError('Enter the date it was ordered.');
@@ -122,15 +135,20 @@ export function PartPage({ id, partId }: { id: string; partId: string }) {
     };
     const problem = checkPart(part, dateOf(Date.now()));
     if (problem) return setError(problem);
-    if (!(await savePart(job, part, canAwait && f.awaiting))) return;
+    const keep = !canKeep || !f.keep ? undefined
+      : known ? { ...known, models: [...known.models, model] }
+        : { id: uid(), name: part.name, partNo: part.partNo, supplier: part.supplier, notes: '', models: model ? [model] : [], createdAt: Date.now() };
+    if (!(await savePart(job, part, canAwait && f.awaiting, keep))) return;
     clear();
     back(`/job/${id}`);
   };
   return (
     <Page title={old ? 'Edit part' : 'Add a part'} fallback={`/job/${id}`} error={error} action={<button class="btn primary" onClick={() => void save()}>Save part</button>}>
       {banner}
+      {!old && <CataloguePick model={model} name={f.name} partNo={f.partNo} onPick={(i) => set({ name: i.name, partNo: i.partNo, supplier: i.supplier || f.supplier })} />}
       <Text label="Part name" value={f.name} onValue={(name) => set({ name })} suggestions={f.name.trim().length > 1 ? names() : []} />
       <Text label="Part number" value={f.partNo} onValue={(partNo) => set({ partNo })} autocapitalize="characters" autocorrect="off" spellcheck={false} />
+      {canKeep && <label class="tick card"><input type="checkbox" checked={f.keep} onChange={(e) => set({ keep: e.currentTarget.checked })} /><span><b>{known ? 'It fits this model too' : 'Save to my catalogue'}</b><small class="muted">{model ? `For ${model}` : 'For any vehicle'}</small></span></label>}
       <div class="field" role="group" aria-label="Quantity">
         <span class="label">Quantity</span>
         <div class="stepper">

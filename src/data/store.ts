@@ -8,7 +8,7 @@ import type { Change, Storage } from './storage';
 type MemoryTable = Exclude<TableName, 'photos'>;
 type Memory = { [T in MemoryTable]: Map<string, Tables[T]> };
 const empty = (): Memory => ({
-  vehicles: new Map(), jobs: new Map(), events: new Map(), categories: new Map(), dayNotes: new Map(), notes: new Map(), meta: new Map(),
+  vehicles: new Map(), jobs: new Map(), events: new Map(), categories: new Map(), dayNotes: new Map(), notes: new Map(), catalogue: new Map(), meta: new Map(),
 });
 
 export const db = signal<Memory>(empty());
@@ -30,6 +30,7 @@ const eventsByJob = computed(() => {
 });
 /** Pinned first, then most recently changed. */
 export const notes = computed(() => [...db.value.notes.values()].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt));
+export const catalogue = computed(() => [...db.value.catalogue.values()].sort((a, b) => a.name.localeCompare(b.name) || a.partNo.localeCompare(b.partNo)));
 export const eventsFor = (jobId: string): JobEvent[] => eventsByJob.value.get(jobId) ?? [];
 export const lookup = { vehicle: (id: string) => db.value.vehicles.get(id), events: eventsFor };
 export const metaNumber = (id: string): number | null => {
