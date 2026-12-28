@@ -21,12 +21,12 @@ async function readText(file: File): Promise<string> {
 
 export function ImportPage() {
   const { value: f, update, clear, banner } = useDraft<{ text: string; choices: { header: boolean; mapping: Mapping } | null; existing: Existing }>(
-    'import', () => ({ text: '', choices: null, existing: 'keep' }));
+    'import-list', () => ({ text: '', choices: null, existing: 'fill' }));
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState(30);
   const rows = parseTable(f.text);
   const { header, mapping } = f.choices ?? guessColumns(rows);
-  const setText = (text: string) => { setError(null); setLimit(30); update({ text, choices: null, existing: 'keep' }); };
+  const setText = (text: string) => { setError(null); setLimit(30); update({ text, choices: null, existing: 'fill' }); };
   const setMap = (field: Field, v: string) => update({ choices: { header, mapping: { ...mapping, [field]: v === '' ? null : Number(v) } } });
   const plan = mapping.reg === null ? [] : planImport(rows, header, mapping, vehicles.value);
   const count = (k: string) => plan.filter((r) => r.kind === k).length;
@@ -47,6 +47,18 @@ export function ImportPage() {
       setError((e as Error).message);
     }
   };
+  const paste = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) setText(text);
+      else setError('Nothing has been copied yet. Copy your list first.');
+    } catch {
+      setError("Couldn't paste. Press and hold in the box below, then tap Paste.");
+    }
+  };
+  const added = count('new');
+  const vehicleCount = (n: number) => `${n} ${n === 1 ? 'vehicle' : 'vehicles'}`;
+  const action = !updates ? `Add ${vehicleCount(added)}` : !added ? `Update ${vehicleCount(updates)}` : `Add ${added}, update ${updates}`;
   const run = async () => {
     if (!(await importVehicles(plan, f.existing))) return;
     clear();
@@ -55,14 +67,16 @@ export function ImportPage() {
 
   return (
     <Page title="Import vehicles" fallback="/fleet" error={error}
-      action={total > 0 ? <button class="btn primary" onClick={() => void run()}>{updates ? `Add ${count('new')}, update ${updates}` : `Add ${total} ${total === 1 ? 'vehicle' : 'vehicles'}`}</button> : undefined}>
+      action={total > 0 ? <button class="btn primary" onClick={() => void run()}>{action}</button> : undefined}>
       {banner}
       {!rows.length && <p>Copy the rows from your spreadsheet and paste them here, or choose a CSV file. You'll see everything before it's added.</p>}
+      <button class={`btn${rows.length ? '' : ' primary'}`} onClick={() => void paste()}>Paste copied list</button>
       <label class="btn file">Choose a CSV file<input type="file" onChange={(e) => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /></label>
       <Area label="Or paste rows" rows={rows.length ? 3 : 6} value={f.text} onValue={setText} />
       {rows.length > 0 && (
         <>
-          <h2>Match the columns</h2>
+          <details class="card filters" open={mapping.reg === null}>
+          <summary>Columns: {FIELDS.filter((x) => mapping[x.field] !== null).map((x) => x.label.split(',')[0]).join(', ') || 'none matched'}</summary>
           <label class="tick card"><input type="checkbox" checked={header} onChange={(e) => update({ choices: { header: e.currentTarget.checked, mapping } })} /><span><b>The first row is headings</b></span></label>
           {FIELDS.map(({ field, label }) => (
             <label class="field" key={field}><span class="label">{label}</span>
@@ -72,6 +86,7 @@ export function ImportPage() {
               </select>
             </label>
           ))}
+          </details>
           {mapping.reg === null ? <p class="error" role="alert">Choose which column has the registration.</p> : (
             <>
               <h2>Check before adding</h2>
@@ -81,12 +96,13 @@ export function ImportPage() {
                 {count('repeat') > 0 && <Tag tone="late">{count('repeat')} repeated in the list</Tag>}
                 {count('no-reg') > 0 && <Tag tone="plain">{count('no-reg')} with no reg</Tag>}
               </div>
+              {!total && <p><b>Nothing to add or update.</b> Your fleet already has everything in this list.</p>}
               {(count('repeat') > 0 || count('no-reg') > 0) && <p class="muted">Repeats after the first and rows with no reg are left out.</p>}
               {differing > 0 && (
                 <>
                   <Choice label={`${differing} already in the fleet with different details`} value={f.existing} onValue={(existing) => update({ existing })}
-                    options={[{ value: 'keep', label: 'Keep mine' }, { value: 'fill', label: 'Fill blanks' }, { value: 'replace', label: 'Use the list' }]} />
-                  <p class="muted">{f.existing === 'keep' ? 'Nothing already saved will change.' : f.existing === 'fill' ? 'Only empty details are filled in.' : 'Your saved details are overwritten where the list differs. Blank cells are ignored.'}</p>
+                    options={[{ value: 'fill', label: 'Fill blanks' }, { value: 'keep', label: 'Keep mine' }, { value: 'replace', label: 'Use the list' }]} />
+                  <p class="muted">{f.existing === 'keep' ? 'Nothing already saved will change.' : f.existing === 'fill' ? 'Only empty details are filled in. What you have entered stays the same.' : 'Your saved details are overwritten where the list differs. Blank cells are ignored.'}</p>
                 </>
               )}
               <div class="list">

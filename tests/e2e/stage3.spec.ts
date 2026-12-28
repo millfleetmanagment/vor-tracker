@@ -111,6 +111,7 @@ test('pasted rows import with a preview, and existing vehicles are never overwri
   await page.getByLabel('Or paste rows').fill('Reg\tFleet No\tMake\tModel\tDepot\nzz12abc\tV1\tFord\tTransit\tNorth\nZZ13 ABC\tV2\tDAF\tLF\tSouth\nZZ13ABC\tV2\tDAF\tLF\tSouth');
   await expect(page.getByText('1 new')).toBeVisible();
   await expect(page.getByText('1 repeated in the list')).toBeVisible();
+  await btn(page, 'Keep mine').click();
   await expect(btn(page, 'Add 1 vehicle')).toBeVisible();
   await btn(page, 'Fill blanks').click();
   await btn(page, 'Add 1, update 1').click();
@@ -120,6 +121,26 @@ test('pasted rows import with a preview, and existing vehicles are never overwri
   await btn(page, 'Undo').click();
   await expect(page.locator('.card.row')).toHaveCount(1);
   await expect(page.getByText('No details yet')).toBeVisible();
+});
+
+test('pasting details for vehicles already in the fleet takes one tap, and keeps what was typed', async ({ page }) => {
+  await page.goto('/#/import');
+  const paste = async (text: string) => {
+    await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+    await btn(page, 'Paste copied list').click();
+  };
+  await paste('Fleet,Registration,Notes,Depot\n1,ZZ18 AAA,QQ 702,North\n2,ZZ19 BBB,,');
+  await btn(page, 'Add 2 vehicles').click();
+  await expect(saved(page)).toContainText('2 added');
+  await page.goto('/#/import');
+  const list = 'Fleet,Registration,Private plate,Make and model,Depot\n1,ZZ18 AAA,QQ 702,Test Coach,South\n2,ZZ19 BBB,,Test Bus,';
+  await paste(list);
+  await btn(page, 'Update 2 vehicles').click();
+  await expect(page.getByText('1, Test Coach, North')).toBeVisible();
+  await expect(page.getByText('QQ 702')).toBeVisible();
+  await page.goto('/#/import');
+  await paste(list.replace('South', 'North'));
+  await expect(page.getByText('Nothing to add or update.')).toBeVisible();
 });
 
 test('a private plate can be added, and finds the vehicle everywhere', async ({ page }) => {
