@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { clearSample, hideCategory, loadSample, recordBackup, saveCategory } from '../../data/actions';
 import { saveFile } from '../../data/files';
-import { isInstalled, isIos, offlineReady, persisted } from '../../data/pwa';
+import { checkForUpdate, isInstalled, isIos, offlineReady, persisted } from '../../data/pwa';
 import { categories, db, exportAll, jobs, metaNumber, notes, restoreAll, toast, vehicles } from '../../data/store';
 import { decodeBackup, encodeBackup, type Backup } from '../../domain/backup';
 import { fmtDateTime, toInput } from '../../domain/time';
@@ -48,6 +48,25 @@ export function More() {
       {hasSample
         ? <><p class="muted">Clearing removes only the made-up vehicles and their VORs.</p><button class="btn" onClick={() => void clearSample()}>Clear sample data</button></>
         : <><p class="muted">Adds seven made-up vehicles to try things out.</p><button class="btn" onClick={() => void loadSample()}>Add sample data</button></>}
+      <Version />
+    </>
+  );
+}
+
+function Version() {
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    const result = await checkForUpdate();
+    setBusy(false);
+    const text = { latest: 'You have the latest version', found: 'Update found. Tap Restart when it appears.', offline: "Couldn't check. Try again with signal." }[result];
+    toast.value = { text, key: Date.now() };
+  };
+  return (
+    <>
+      <h2>App version</h2>
+      <p class="muted">{fmtDateTime(__BUILT__)}</p>
+      <button class="btn" disabled={busy} onClick={() => void check()}>{busy ? 'Checking…' : 'Check for updates'}</button>
     </>
   );
 }

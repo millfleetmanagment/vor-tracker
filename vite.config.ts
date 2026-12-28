@@ -31,6 +31,7 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   base: './',
+  define: { __BUILT__: Date.now() },
   build: { target: 'safari16', assetsInlineLimit: 0 },
   plugins: [serviceWorker()],
   test: { include: ['tests/unit/**/*.test.ts'] },
