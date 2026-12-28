@@ -1,0 +1,64 @@
+import { openDB, unwrap, type IDBPDatabase } from 'idb';
+import { TABLES } from '../domain/backup';
+import type { Snapshot, TableName } from '../domain/types';
+import type { Change, Storage } from './storage';
+
+const SCHEMA_VERSION = 1;
+
+/** Runs writes as one transaction. If anything at all goes wrong, every write is rolled back. */
+async function atomic(db: IDBPDatabase, tables: TableName[], write: (tx: IDBTransaction) => void): Promise<void> {
+  const tx = unwrap(db).transaction(tables, 'readwrite', { durability: 'strict' });
+  const done = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('Save was rolled back'));
+  });
+  try {
+    write(tx);
+  } catch (err) {
+    done.catch(() => {});
+    tx.abort();
+    throw err;
+  }
+  return done;
+}
+
+export async function openStorage(onBlockedByUpdate: () => void, name = 'vor-tracker'): Promise<Storage> {
+  const db: IDBPDatabase = await openDB(name, SCHEMA_VERSION, {
+    // Upgrades only ever add to what is there. Never delete or recreate a store here.
+    upgrade(d, oldVersion) {
+      if (oldVersion < 1) for (const t of TABLES) d.createObjectStore(t, { keyPath: 'id' });
+    },
+    blocking() {
+      db.close();
+      onBlockedByUpdate();
+    },
+  });
+
+  return {
+    async load() {
+      const tx = db.transaction(TABLES);
+      const get = (t: TableName) => tx.objectStore(t).getAll();
+      const [vehicles, jobs, events, categories, dayNotes, meta] = await Promise.all(
+        (['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'meta'] as TableName[]).map(get),
+      );
+      return { vehicles, jobs, events, categories, dayNotes, meta } as Omit<Snapshot, 'photos'>;
+    },
+    loadPhotos: () => db.getAll('photos'),
+    apply: (changes: Change[]) =>
+      changes.length
+        ? atomic(db, [...new Set(changes.map((c) => c.table))], (tx) => {
+            for (const c of changes) {
+              if ('put' in c) tx.objectStore(c.table).put(c.put);
+              else tx.objectStore(c.table).delete(c.del);
+            }
+          })
+        : Promise.resolve(),
+    replaceAll: (data: Snapshot) =>
+      atomic(db, TABLES, (tx) => {
+        for (const t of TABLES) {
+          tx.objectStore(t).clear();
+          for (const row of data[t]) tx.objectStore(t).put(row);
+        }
+      }),
+  };
+}

@@ -1,0 +1,8 @@
+node_modules
+dist
+test-results
+playwright-report
+# Never commit real fleet data
+*backup*.json
+*.csv
+*.xlsx

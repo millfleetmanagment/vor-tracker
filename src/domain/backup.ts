@@ -1,0 +1,119 @@
+import { regKey } from './reg';
+import { isDate } from './time';
+import { STATUSES, type Snapshot, type TableName } from './types';
+
+/** Bump when record shapes change, and add a step to `migrate`. Used for saved data and old backups alike. */
+export const DATA_VERSION = 1;
+export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'photos', 'meta'];
+const FORMAT = 'vor-tracker-backup';
+
+export interface Backup {
+  createdAt: number;
+  data: Snapshot;
+}
+
+/** Upgrades older records one version at a time. Must only add or convert, never drop. */
+export function migrate(data: Snapshot, fromVersion: number): Snapshot {
+  if (fromVersion > DATA_VERSION) throw new Error('This data was saved by a newer version of the app. Update the app first.');
+  // Version 1 is the first release, so there is nothing to convert yet.
+  return data;
+}
+
+function toBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function fromBase64(s: string): ArrayBuffer {
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+export function encodeBackup(data: Snapshot, createdAt: number): string {
+  return JSON.stringify({
+    format: FORMAT,
+    version: DATA_VERSION,
+    createdAt,
+    counts: Object.fromEntries(TABLES.map((t) => [t, data[t].length])),
+    data: { ...data, photos: data.photos.map((p) => ({ ...p, data: toBase64(p.data) })) },
+  });
+}
+
+type Rec = Record<string, unknown>;
+const str = (v: unknown) => typeof v === 'string';
+const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const numOrNull = (v: unknown) => v === null || num(v);
+const dateOrNull = (v: unknown) => v === null || isDate(v);
+
+const VALID: Record<TableName, (r: Rec) => boolean> = {
+  vehicles: (r) =>
+    str(r.reg) && regKey(r.reg as string) !== '' && [r.fleetNo, r.makeModel, r.depot, r.notes].every(str) &&
+    numOrNull(r.archivedAt) && num(r.createdAt),
+  jobs: (r) =>
+    str(r.vehicleId) && num(r.offAt) && numOrNull(r.returnedAt) &&
+    (r.returnedAt === null || (r.returnedAt as number) >= (r.offAt as number)) &&
+    Array.isArray(r.faults) && r.faults.length > 0 &&
+    r.faults.every((f: Rec) => f && [f.id, f.categoryId, f.categoryName, f.detail].every(str) && numOrNull(f.doneAt)) &&
+    numOrNull(r.mileage) && str(r.location) && (r.priority === 'normal' || r.priority === 'urgent') &&
+    dateOrNull(r.expectedBack) && str(r.fixSummary) && typeof r.notRepeat === 'boolean' && num(r.createdAt),
+  events: (r) =>
+    str(r.jobId) && num(r.at) && num(r.loggedAt) &&
+    (r.type === 'status'
+      ? STATUSES.includes(r.status as never) && str(r.garage) && dateOrNull(r.sentOn)
+      : r.type === 'reopened'
+        ? num(r.returnedAt) && str(r.fixSummary)
+        : (r.type === 'note' || r.type === 'log') && str(r.text)),
+  categories: (r) => str(r.name) && num(r.order) && typeof r.hidden === 'boolean',
+  dayNotes: (r) => isDate(r.id) && str(r.text),
+  photos: (r) => str(r.jobId) && str(r.type) && num(r.createdAt) && str(r.data),
+  meta: (r) => ['string', 'number', 'boolean'].includes(typeof r.value),
+};
+
+/** Checks a backup file completely before anything is replaced. Throws a readable message if it isn't usable. */
+export function decodeBackup(text: string): Backup {
+  let file: Rec;
+  try {
+    file = JSON.parse(text) as Rec;
+  } catch {
+    throw new Error("This file is damaged or isn't a VOR Tracker backup.");
+  }
+  if (!file || typeof file !== 'object' || file.format !== FORMAT) throw new Error("This isn't a VOR Tracker backup file.");
+  if (!num(file.version) || !num(file.createdAt)) throw new Error('This backup is damaged: its header is incomplete.');
+  if ((file.version as number) > DATA_VERSION) {
+    throw new Error('This backup was made by a newer version of the app. Update the app, then try again.');
+  }
+  const raw = file.data as Record<string, Rec[]> | undefined;
+  const counts = file.counts as Record<string, number> | undefined;
+  for (const t of TABLES) {
+    const rows = raw?.[t];
+    if (!Array.isArray(rows) || rows.length !== counts?.[t]) throw new Error(`This backup is damaged: ${t} are incomplete.`);
+  }
+  const data = migrate(raw as unknown as Snapshot, file.version as number);
+  for (const t of TABLES) {
+    const ids = new Set<string>();
+    for (const row of data[t] as unknown as Rec[]) {
+      if (!row || !str(row.id) || ids.has(row.id as string) || !VALID[t](row)) {
+        throw new Error(`This backup is damaged: it has an invalid record in ${t}.`);
+      }
+      ids.add(row.id as string);
+    }
+  }
+  const vehicles = new Set(data.vehicles.map((v) => v.id));
+  const jobs = new Set(data.jobs.map((j) => j.id));
+  if (new Set(data.vehicles.map((v) => regKey(v.reg))).size !== data.vehicles.length) {
+    throw new Error('This backup is damaged: it has duplicate registrations.');
+  }
+  if (data.jobs.some((j) => !vehicles.has(j.vehicleId)) || [...data.events, ...data.photos].some((r) => !jobs.has(r.jobId))) {
+    throw new Error('This backup is damaged: some records point to vehicles or jobs that are missing.');
+  }
+  let photos;
+  try {
+    photos = data.photos.map((p) => ({ ...p, data: fromBase64(p.data as unknown as string) }));
+  } catch {
+    throw new Error("This backup is damaged: some photos can't be read.");
+  }
+  return { createdAt: file.createdAt as number, data: { ...data, photos } };
+}
