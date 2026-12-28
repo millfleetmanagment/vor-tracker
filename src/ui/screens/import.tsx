@@ -5,7 +5,7 @@ import { FIELDS, guessColumns, mergeExisting, parseTable, planImport, type Detai
 import { Area, Choice, Page, Plate, Tag, useDraft } from '../components';
 import { go } from '../router';
 
-const DETAIL_LABEL: Record<keyof Details, string> = { altReg: 'Private plate', fleetNo: 'Fleet number', makeModel: 'Make and model', depot: 'Depot', notes: 'Notes' };
+const DETAIL_LABEL: Record<keyof Details, string> = { altReg: 'Private plate', chassisNo: 'Chassis number', fleetNo: 'Fleet number', makeModel: 'Make and model', depot: 'Depot', notes: 'Notes' };
 
 /** Excel on Windows often saves CSVs in an older encoding, so fall back to it. */
 async function readText(file: File): Promise<string> {

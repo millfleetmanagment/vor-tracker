@@ -7,7 +7,7 @@ import { checkPart, outstanding, partLabel, partStage, readyToFit, STAGE_LABEL }
 import { partsText } from '../../domain/report';
 import { dateOf, fmtDate } from '../../domain/time';
 import type { Job, Part, PartStage } from '../../domain/types';
-import { Choice, confirmFirst, copyText, DateField, Empty, Icon, Page, Plates, Tag, Text, useDraft } from '../components';
+import { Chassis, Choice, confirmFirst, copyText, DateField, Empty, Icon, Page, Plates, Tag, Text, useDraft } from '../components';
 import { back, go } from '../router';
 import { CataloguePick, suppliers } from './catalogue';
 import { Missing } from './fleet';
@@ -145,6 +145,7 @@ export function PartPage({ id, partId }: { id: string; partId: string }) {
   return (
     <Page title={old ? 'Edit part' : 'Add a part'} fallback={`/job/${id}`} error={error} action={<button class="btn primary" onClick={() => void save()}>Save part</button>}>
       {banner}
+      <Chassis vehicle={db.value.vehicles.get(job.vehicleId)} />
       {!old && <CataloguePick model={model} name={f.name} partNo={f.partNo} onPick={(i) => set({ name: i.name, partNo: i.partNo, supplier: i.supplier || f.supplier })} />}
       <Text label="Part name" value={f.name} onValue={(name) => set({ name })} suggestions={f.name.trim().length > 1 ? names() : []} />
       <Text label="Part number" value={f.partNo} onValue={(partNo) => set({ partNo })} autocapitalize="characters" autocorrect="off" spellcheck={false} />

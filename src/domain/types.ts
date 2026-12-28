@@ -7,6 +7,8 @@ export interface Vehicle {
   reg: string;
   /** A private plate the vehicle also carries. Either one finds it. Empty if none. */
   altReg: string;
+  /** Chassis number (VIN), for looking up parts. Empty if not known. */
+  chassisNo: string;
   fleetNo: string;
   makeModel: string;
   depot: string;

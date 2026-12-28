@@ -25,6 +25,8 @@ export function searchVehicles(vehicles: Vehicle[], query: string): Vehicle[] {
     if (regs.some((r) => r.includes(key))) return 2;
     if (regKey(v.fleetNo).includes(key)) return 3;
     if (v.makeModel.toUpperCase().includes(words)) return 4;
+    // Only longer searches, so the last 3 of a reg never brings up a chassis number.
+    if (key.length >= 5 && v.chassisNo.includes(key)) return 5;
     if (v.notes.toUpperCase().includes(words)) return 5;
     return 9;
   };

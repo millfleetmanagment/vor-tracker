@@ -4,7 +4,7 @@ import { checkPart, outstanding, partStage, readyToFit } from '../../src/domain/
 import { findByReg, searchVehicles } from '../../src/domain/reg';
 import type { Job, Part, Vehicle } from '../../src/domain/types';
 
-const fleet: Vehicle[] = [{ id: '1', reg: 'ZZ12 ABC', altReg: '', fleetNo: 'V1', makeModel: '', depot: 'North', notes: '', archivedAt: null, createdAt: 0 }];
+const fleet: Vehicle[] = [{ id: '1', reg: 'ZZ12 ABC', altReg: '', chassisNo: '', fleetNo: 'V1', makeModel: '', depot: 'North', notes: '', archivedAt: null, createdAt: 0 }];
 
 describe('import', () => {
   it('reads CSV with quotes, semicolons and pasted tabs', () => {
@@ -15,7 +15,7 @@ describe('import', () => {
   });
   it('matches columns from headings, or finds the reg without them', () => {
     const a = guessColumns(parseTable('Fleet No.,Reg No,Make,Model,Depot\n1,ZZ12ABC,Ford,Transit,N'));
-    expect(a).toEqual({ header: true, mapping: { altReg: null, fleetNo: 0, reg: 1, makeModel: 2, model: 3, depot: 4, notes: null } });
+    expect(a).toEqual({ header: true, mapping: { altReg: null, chassisNo: null, fleetNo: 0, reg: 1, makeModel: 2, model: 3, depot: 4, notes: null } });
     const b = guessColumns(parseTable('Ford,ZZ12 ABC\nDAF,ZZ13 ABC'));
     expect([b.header, b.mapping.reg]).toEqual([false, 1]);
   });
@@ -51,6 +51,13 @@ describe('private plates', () => {
     expect(mergeExisting(row!, 'fill')).toMatchObject({ altReg: 'QQ 702', notes: '' });
     const [other] = plan('Reg,Private plate\nZZ18 AAA,QQ 702', [{ ...v, altReg: '', notes: 'Tail lift' }]);
     expect(mergeExisting(other!, 'fill')).toMatchObject({ altReg: 'QQ 702', notes: 'Tail lift' });
+  });
+  it('reads chassis numbers, and finds them only from longer searches', () => {
+    expect(plan('Reg,Chassis No\nZZ18 AAA,zz9k4x2 0001234567')[0]!.details.chassisNo).toBe('ZZ9K4X20001234567');
+    expect(plan('Reg,VIN\nZZ18 AAA,1234567')[0]!.details.chassisNo).toBe('1234567');
+    const c = { ...v, chassisNo: 'ZZ9K4X20001234567' };
+    expect(searchVehicles([c], '34567')).toEqual([c]);
+    expect(searchVehicles([c], '567')).toEqual([]);
   });
   it('never gives one plate to two vehicles', () => {
     expect(plan('Reg,Private plate\nZZ19 BBB,QQ 702', [v])[0]).toMatchObject({ kind: 'new', clash: 'QQ 702', details: { altReg: '' } });

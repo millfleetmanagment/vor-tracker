@@ -77,6 +77,14 @@ export function JobCard({ job, vehicle }: { job: Job; vehicle: Vehicle | undefin
   );
 }
 
+/** The chassis number, ready to paste into a parts system. */
+export const Chassis = ({ vehicle }: { vehicle: Vehicle | undefined }) => (vehicle?.chassisNo ? (
+  <div class="card row chassis">
+    <span class="grow"><span class="muted">Chassis number</span><b class="part-no">{vehicle.chassisNo}</b></span>
+    <button type="button" class="btn small" aria-label="Copy chassis number" onClick={() => void copyText(vehicle.chassisNo, 'Chassis number copied')}>Copy</button>
+  </div>
+) : null);
+
 export const VehicleRow = ({ vehicle, onPick }: { vehicle: Vehicle; onPick: () => void }) => (
   <button class="card row" onClick={onPick}>
     <span class="grow">

@@ -3,7 +3,7 @@ import { isDate } from './time';
 import { STATUSES, type Snapshot, type TableName } from './types';
 
 /** Bump when record shapes change, and add a step to `migrate`. Used for saved data and old backups alike. */
-export const DATA_VERSION = 5;
+export const DATA_VERSION = 6;
 export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'notes', 'catalogue', 'photos', 'meta'];
 const FORMAT = 'vor-tracker-backup';
 
@@ -16,10 +16,10 @@ export interface Backup {
 export function migrate(data: Snapshot, fromVersion: number): Snapshot {
   if (fromVersion > DATA_VERSION) throw new Error('This data was saved by a newer version of the app. Update the app first.');
   // Version 2 added notes. Version 3 added parts to each job. Version 4 added private plates.
-  // Version 5 added the parts catalogue.
+  // Version 5 added the parts catalogue. Version 6 added chassis numbers.
   return {
     ...data,
-    vehicles: data.vehicles.map((v) => (v ? { ...v, altReg: v.altReg ?? '' } : v)),
+    vehicles: data.vehicles.map((v) => (v ? { ...v, altReg: v.altReg ?? '', chassisNo: v.chassisNo ?? '' } : v)),
     notes: data.notes ?? [],
     catalogue: data.catalogue ?? [],
     jobs: data.jobs.map((j) => (j ? { ...j, parts: j.parts ?? [] } : j)),
@@ -68,7 +68,7 @@ const dateOrNull = (v: unknown) => v === null || isDate(v);
 
 const VALID: Record<TableName, (r: Rec) => boolean> = {
   vehicles: (r) =>
-    str(r.reg) && regKey(r.reg as string) !== '' && [r.altReg, r.fleetNo, r.makeModel, r.depot, r.notes].every(str) &&
+    str(r.reg) && regKey(r.reg as string) !== '' && [r.altReg, r.chassisNo, r.fleetNo, r.makeModel, r.depot, r.notes].every(str) &&
     numOrNull(r.archivedAt) && num(r.createdAt),
   jobs: (r) =>
     str(r.vehicleId) && num(r.offAt) && numOrNull(r.returnedAt) &&

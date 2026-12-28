@@ -5,7 +5,7 @@ import { mainReason, timeOff } from '../../domain/jobs';
 import { fits } from '../../domain/catalogue';
 import { findByReg, regKey } from '../../domain/reg';
 import { fmtDateTime, fmtDuration } from '../../domain/time';
-import { Area, confirmFirst, Empty, JobCard, Page, Plates, RegInput, Text, useDraft, VehicleRow, VehicleTag } from '../components';
+import { Area, Chassis, confirmFirst, Empty, JobCard, Page, Plates, RegInput, Text, useDraft, VehicleRow, VehicleTag } from '../components';
 import { back, go, parsePath, path } from '../router';
 
 const depots = () => [...new Set(vehicles.value.map((v) => v.depot).filter(Boolean))].sort();
@@ -51,11 +51,13 @@ export function Fleet() {
 export function VehicleForm({ id }: { id?: string }) {
   const existing = id ? db.value.vehicles.get(id) : undefined;
   const { value: f, update, clear, banner } = useDraft<VehicleFields>(`vehicle:${id ?? 'new'}`, () => ({
-    reg: existing?.reg ?? '', altReg: existing?.altReg ?? '', fleetNo: existing?.fleetNo ?? '', makeModel: existing?.makeModel ?? '', depot: existing?.depot ?? '', notes: existing?.notes ?? '',
+    reg: existing?.reg ?? '', altReg: existing?.altReg ?? '', chassisNo: existing?.chassisNo ?? '', fleetNo: existing?.fleetNo ?? '', makeModel: existing?.makeModel ?? '', depot: existing?.depot ?? '', notes: existing?.notes ?? '',
   }));
   const [error, setError] = useState<string | null>(null);
   if (id && !existing) return <Missing what="vehicle" />;
   const others = vehicles.value.filter((v) => v.id !== id);
+  const chassis = regKey(f.chassisNo);
+  const sameChassis = chassis ? others.find((v) => v.chassisNo === chassis) : undefined;
   const twin = findByReg(others, f.reg) ?? findByReg(others, f.altReg);
   const save = async () => {
     if (!f.reg.trim()) return setError('Enter the registration.');
@@ -73,6 +75,9 @@ export function VehicleForm({ id }: { id?: string }) {
       <RegInput label="Registration" value={f.reg} onValue={(reg) => { setError(null); update({ reg }); }} />
       {twin && <div class="notice"><span>{twin.reg} is already in the fleet.</span><button class="btn small" onClick={() => go(`/vehicle/${twin.id}`)}>Open</button></div>}
       <RegInput label="Private plate (if it has one)" value={f.altReg} onValue={(altReg) => { setError(null); update({ altReg }); }} />
+      <RegInput label="Chassis number" value={f.chassisNo} onValue={(chassisNo) => update({ chassisNo })}
+        hint={chassis.length > 8 && chassis.length !== 17 ? `A full one is 17 characters. This has ${chassis.length}.` : undefined} />
+      {sameChassis && <div class="notice"><span>{sameChassis.reg} has the same chassis number. Check it's right.</span></div>}
       <Text label="Fleet number" value={f.fleetNo} onValue={(fleetNo) => update({ fleetNo })} />
       <Text label="Make and model" value={f.makeModel} onValue={(makeModel) => update({ makeModel })} />
       <Text label="Depot" value={f.depot} onValue={(depot) => update({ depot })} suggestions={depots()} />
@@ -105,6 +110,7 @@ export function VehiclePage({ id }: { id: string }) {
         <div><dt>VORs</dt><dd>{all.length}</dd></div>
         <div><dt>Total time off road</dt><dd>{all.length ? fmtDuration(total) : 'None'}</dd></div>
       </dl>
+      {v.chassisNo ? <Chassis vehicle={v} /> : <button class="btn" onClick={() => go(`/vehicle/${id}/edit`)}>Add chassis number</button>}
       {v.notes && <p class="pre">{v.notes}</p>}
       {open && <><h2>Current VOR</h2><JobCard job={open} vehicle={v} /></>}
       <h2>History</h2>

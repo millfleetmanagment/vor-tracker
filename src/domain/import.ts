@@ -1,10 +1,11 @@
 import { cleanReg, regKey, regKeys } from './reg';
 import type { Vehicle } from './types';
 
-export type Field = 'reg' | 'altReg' | 'fleetNo' | 'makeModel' | 'model' | 'depot' | 'notes';
+export type Field = 'reg' | 'altReg' | 'chassisNo' | 'fleetNo' | 'makeModel' | 'model' | 'depot' | 'notes';
 export const FIELDS: { field: Field; label: string; match: RegExp }[] = [
   { field: 'reg', label: 'Registration', match: /^(vehicle)?(reg|registration|vrm|vrn|numberplate|plate)(no|number|mark)?$/ },
   { field: 'altReg', label: 'Private plate', match: /^(private|cherished|personal)(reg|registration|plate|number)?$|^(altreg|alternativereg)$/ },
+  { field: 'chassisNo', label: 'Chassis number', match: /^(chassis|vin|chassisvin|vinchassis)(no|number)?$/ },
   { field: 'fleetNo', label: 'Fleet number', match: /^(fleet|unit|asset|vehicle)(no|number|id|num)$|^fleet$/ },
   { field: 'makeModel', label: 'Make and model', match: /^(make|manufacturer|makemodel|makeandmodel|vehicletype|description|vehicle)$/ },
   { field: 'model', label: 'Model, if in its own column', match: /^model$/ },
@@ -42,7 +43,7 @@ const looksLikeReg = (s: string) => /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{3,8}$/.test(re
 
 /** Best guess at which column is which. The user can change any of it. */
 export function guessColumns(rows: string[][]): { header: boolean; mapping: Mapping } {
-  const mapping: Mapping = { reg: null, altReg: null, fleetNo: null, makeModel: null, model: null, depot: null, notes: null };
+  const mapping: Mapping = { reg: null, altReg: null, chassisNo: null, fleetNo: null, makeModel: null, model: null, depot: null, notes: null };
   const heads = (rows[0] ?? []).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
   for (const { field, match } of FIELDS) {
     const i = heads.findIndex((h, n) => match.test(h) && !Object.values(mapping).includes(n));
@@ -58,8 +59,8 @@ export function guessColumns(rows: string[][]): { header: boolean; mapping: Mapp
   return { header, mapping };
 }
 
-export type Details = Pick<Vehicle, 'altReg' | 'fleetNo' | 'makeModel' | 'depot' | 'notes'>;
-const DETAILS: (keyof Details)[] = ['altReg', 'fleetNo', 'makeModel', 'depot', 'notes'];
+export type Details = Pick<Vehicle, 'altReg' | 'chassisNo' | 'fleetNo' | 'makeModel' | 'depot' | 'notes'>;
+const DETAILS: (keyof Details)[] = ['altReg', 'chassisNo', 'fleetNo', 'makeModel', 'depot', 'notes'];
 export interface ImportRow {
   line: number;
   reg: string;
@@ -89,7 +90,7 @@ export function planImport(rows: string[][], header: boolean, mapping: Mapping, 
       if (altKey !== key) clash = altReg;
       altReg = '';
     }
-    const details = { altReg, fleetNo: get('fleetNo'), makeModel: [get('makeModel'), get('model')].filter(Boolean).join(' '), depot: get('depot'), notes: get('notes') };
+    const details = { altReg, chassisNo: regKey(get('chassisNo')), fleetNo: get('fleetNo'), makeModel: [get('makeModel'), get('model')].filter(Boolean).join(' '), depot: get('depot'), notes: get('notes') };
     const kind = !key ? 'no-reg' : seen.has(key) ? 'repeat' : existing ? 'exists' : 'new';
     seen.add(key);
     if (altReg) seen.add(regKey(altReg));

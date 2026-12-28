@@ -13,7 +13,7 @@ export function buildSample(categories: Map<string, Category>, existing: Vehicle
   const taken = new Set(existing.map((v) => regKey(v.reg)));
 
   const vehicle = (reg: string, fleetNo: string, makeModel: string, depot: string): Vehicle => {
-    const v: Vehicle = { id: uid(), reg, altReg: '', fleetNo, makeModel, depot, notes: '', archivedAt: null, createdAt: now, sample: true };
+    const v: Vehicle = { id: uid(), reg, altReg: '', chassisNo: '', fleetNo, makeModel, depot, notes: '', archivedAt: null, createdAt: now, sample: true };
     if (!taken.has(regKey(reg))) out.push({ table: 'vehicles', put: v });
     return v;
   };

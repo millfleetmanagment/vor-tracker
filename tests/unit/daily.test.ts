@@ -16,7 +16,7 @@ const totals = (date: string, jobs: Job[]) => {
   return [d.start, d.went.length, d.returned.length, d.still.length];
 };
 const status: JobEvent = { id: 'e', jobId: 'x', at: t('2026-12-23T09:00'), loggedAt: 0, type: 'status', status: 'parts', garage: '', sentOn: null };
-const look = { vehicle: () => ({ id: 'v', reg: 'ZZ12 ABC', altReg: '', fleetNo: 'V1', makeModel: 'Van, long', depot: '', notes: '', archivedAt: null, createdAt: 0 }), events: () => [status] };
+const look = { vehicle: () => ({ id: 'v', reg: 'ZZ12 ABC', altReg: '', chassisNo: '', fleetNo: 'V1', makeModel: 'Van, long', depot: '', notes: '', archivedAt: null, createdAt: 0 }), events: () => [status] };
 
 describe('daily log', () => {
   it('shows a VOR lasting several days on every one of them', () => {
