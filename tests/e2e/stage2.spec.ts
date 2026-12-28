@@ -22,12 +22,33 @@ test("entering yesterday's VOR today updates yesterday's log", async ({ page }) 
   await expect.poll(() => sums(page)).toEqual(['0', '+1', '−0', '1']);
   await btn(page, 'Next day').click();
   await expect.poll(() => sums(page)).toEqual(['1', '+0', '−0', '1']);
-  await expect(btn(page, 'Next day')).toBeDisabled();
 
   await page.goto('/#/calendar');
   await page.goto(`/#/calendar?m=${yesterday().slice(0, 7)}`);
   await page.getByRole('button', { name: /: 1 went VOR, 0 returned/ }).click();
   await expect.poll(() => sums(page)).toEqual(['0', '+1', '−0', '1']);
+});
+
+test('new days open by themselves at midnight, and future dates show what is due back', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-31T23:58:00Z') });
+  await page.goto('/');
+  await logNew(page, 'ZZ12 ABC', 'Brakes');
+  await btn(page, 'Edit').last().click();
+  await page.getByLabel('Expected back').fill('2027-01-04');
+  await btn(page, 'Save').click();
+  await expect(saved(page)).toContainText('Changes saved');
+  await page.goto('/#/daily');
+  await expect(page.getByRole('heading', { name: 'Thu 31/12/2026' })).toBeVisible();
+  await page.clock.runFor(3 * 60_000);
+  await expect(page.getByRole('heading', { name: 'Fri 01/01/2027' })).toBeVisible();
+  await expect.poll(() => sums(page)).toEqual(['1', '+0', '−0', '1']);
+  await page.goto('/#/calendar');
+  await expect(page.getByRole('heading', { name: 'January 2027' })).toBeVisible();
+  await btn(page, 'Mon 04/01/2027: 1 due back').click();
+  await expect(page.locator('.entry')).toContainText('ZZ12 ABC');
+  await page.goto('/#/calendar');
+  await btn(page, 'Next month').click();
+  await expect(page.getByRole('heading', { name: 'February 2027' })).toBeVisible();
 });
 
 test('off and back the same day shows in both sections, and the report copies', async ({ page }) => {
@@ -36,6 +57,7 @@ test('off and back the same day shows in both sections, and the report copies', 
   await btn(page, 'Mark fixed').click();
   await page.getByLabel('What did you do?').fill('New tyre');
   await btn(page, 'Return anyway').click();
+  await expect(saved(page)).toContainText('back on road');
   await page.goto('/#/daily');
   await expect.poll(() => sums(page)).toEqual(['0', '+1', '−1', '0']);
   await expect(page.locator('.entry')).toHaveCount(2);
@@ -75,7 +97,7 @@ test('history filters and exports, and notes save and pin', async ({ page }) => 
   await expect(page.locator('.note')).toContainText('Ring tyre supplier');
 });
 
-test('updating from the Stage 1 app keeps every saved record', async ({ page }) => {
+test('updating from an older app keeps every saved record', async ({ page }) => {
   await page.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: 'x' }));
   await page.goto('/blank');
   await page.evaluate(async () => {
@@ -104,7 +126,8 @@ test('updating from the Stage 1 app keeps every saved record', async ({ page }) 
   const [d] = await Promise.all([page.waitForEvent('download'), btn(page, 'Back up now').click()]);
   const { readFileSync } = await import('node:fs');
   const file = JSON.parse(readFileSync(await d.path(), 'utf8'));
-  expect(file.version).toBe(2);
+  expect(file.version).toBe(3);
+  expect(file.data.jobs[0].parts).toEqual([]);
   expect(file.data.photos[0].data).toBe('AQID');
   expect(file.data.categories.map((c: { name: string }) => c.name)).toEqual(['My engine name']);
 });

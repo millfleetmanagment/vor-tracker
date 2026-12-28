@@ -3,7 +3,7 @@ import { TABLES } from '../domain/backup';
 import type { Snapshot, TableName } from '../domain/types';
 import type { Change, Storage } from './storage';
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /** Runs writes as one transaction. If anything at all goes wrong, every write is rolled back. */
 async function atomic(db: IDBPDatabase, tables: TableName[], write: (tx: IDBTransaction) => void): Promise<void> {
@@ -25,11 +25,12 @@ async function atomic(db: IDBPDatabase, tables: TableName[], write: (tx: IDBTran
 export async function openStorage(onBlockedByUpdate: () => void, name = 'vor-tracker'): Promise<Storage> {
   const db: IDBPDatabase = await openDB(name, SCHEMA_VERSION, {
     // Upgrades only ever add to what is there. Never delete or recreate a store here.
-    upgrade(d, oldVersion) {
+    upgrade(d, oldVersion, _new, tx) {
       if (oldVersion < 1) {
         for (const t of ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'photos', 'meta']) d.createObjectStore(t, { keyPath: 'id' });
       }
       if (oldVersion < 2) d.createObjectStore('notes', { keyPath: 'id' });
+      if (oldVersion < 3) tx.objectStore('photos').createIndex('jobId', 'jobId');
     },
     blocking() {
       db.close();
@@ -47,6 +48,17 @@ export async function openStorage(onBlockedByUpdate: () => void, name = 'vor-tra
       return { vehicles, jobs, events, categories, dayNotes, notes, meta } as Omit<Snapshot, 'photos'>;
     },
     loadPhotos: () => db.getAll('photos'),
+    photosFor: (jobId) => db.getAllFromIndex('photos', 'jobId', jobId),
+    photo: (id) => db.get('photos', id),
+    async photoOwners() {
+      const out: { id: string; jobId: string }[] = [];
+      let cursor = await db.transaction('photos').store.index('jobId').openKeyCursor();
+      while (cursor) {
+        out.push({ id: String(cursor.primaryKey), jobId: String(cursor.key) });
+        cursor = await cursor.continue();
+      }
+      return out;
+    },
     apply: (changes: Change[]) =>
       changes.length
         ? atomic(db, [...new Set(changes.map((c) => c.table))], (tx) => {

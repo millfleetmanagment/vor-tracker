@@ -23,6 +23,19 @@ export interface Fault {
   doneAt: number | null;
 }
 
+export type PartStage = 'needed' | 'ordered' | 'arrived';
+export interface Part {
+  id: string;
+  name: string;
+  partNo: string;
+  qty: number;
+  supplier: string;
+  /** Dates also say what stage it's at. A part already in stock can arrive without being ordered. */
+  neededOn: string;
+  orderedOn: string | null;
+  arrivedOn: string | null;
+}
+
 export interface Job {
   id: string;
   vehicleId: string;
@@ -30,6 +43,7 @@ export interface Job {
   returnedAt: number | null;
   /** The first fault is the main reason. */
   faults: Fault[];
+  parts: Part[];
   mileage: number | null;
   location: string;
   priority: Priority;

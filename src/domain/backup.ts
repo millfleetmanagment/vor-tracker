@@ -3,7 +3,7 @@ import { isDate } from './time';
 import { STATUSES, type Snapshot, type TableName } from './types';
 
 /** Bump when record shapes change, and add a step to `migrate`. Used for saved data and old backups alike. */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'notes', 'photos', 'meta'];
 const FORMAT = 'vor-tracker-backup';
 
@@ -15,8 +15,8 @@ export interface Backup {
 /** Upgrades older records one version at a time. Must only add or convert, never drop. */
 export function migrate(data: Snapshot, fromVersion: number): Snapshot {
   if (fromVersion > DATA_VERSION) throw new Error('This data was saved by a newer version of the app. Update the app first.');
-  // Version 2 added notes. Everything else is unchanged.
-  return { ...data, notes: data.notes ?? [] };
+  // Version 2 added notes. Version 3 added parts to each job.
+  return { ...data, notes: data.notes ?? [], jobs: data.jobs.map((j) => (j ? { ...j, parts: j.parts ?? [] } : j)) };
 }
 
 function toBase64(buf: ArrayBuffer): string {
@@ -32,14 +32,25 @@ function fromBase64(s: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-export function encodeBackup(data: Snapshot, createdAt: number): string {
-  return JSON.stringify({
+/** Returned in pieces, so a phone full of photos never needs one enormous string. Join them to get the file. */
+export function encodeBackup(all: Snapshot, createdAt: number): string[] {
+  // Photos added to a VOR that hasn't been saved yet belong to no job, so they stay out.
+  const jobs = new Set(all.jobs.map((j) => j.id));
+  const data = { ...all, photos: all.photos.filter((p) => jobs.has(p.jobId)) };
+  const { photos, ...rest } = data;
+  const head = JSON.stringify({
     format: FORMAT,
     version: DATA_VERSION,
     createdAt,
     counts: Object.fromEntries(TABLES.map((t) => [t, data[t].length])),
-    data: { ...data, photos: data.photos.map((p) => ({ ...p, data: toBase64(p.data) })) },
+    data: rest,
   });
+  // Reopen the last two brackets to add photos one at a time.
+  return [
+    `${head.slice(0, -2)},"photos":[`,
+    ...photos.map((p, i) => (i ? ',' : '') + JSON.stringify({ ...p, data: toBase64(p.data) })),
+    ']}}',
+  ];
 }
 
 type Rec = Record<string, unknown>;
@@ -57,6 +68,8 @@ const VALID: Record<TableName, (r: Rec) => boolean> = {
     (r.returnedAt === null || (r.returnedAt as number) >= (r.offAt as number)) &&
     Array.isArray(r.faults) && r.faults.length > 0 &&
     r.faults.every((f: Rec) => f && [f.id, f.categoryId, f.categoryName, f.detail].every(str) && numOrNull(f.doneAt)) &&
+    Array.isArray(r.parts) &&
+    r.parts.every((p: Rec) => p && [p.id, p.name, p.partNo, p.supplier].every(str) && num(p.qty) && isDate(p.neededOn) && dateOrNull(p.orderedOn) && dateOrNull(p.arrivedOn)) &&
     numOrNull(r.mileage) && str(r.location) && (r.priority === 'normal' || r.priority === 'urgent') &&
     dateOrNull(r.expectedBack) && str(r.fixSummary) && typeof r.notRepeat === 'boolean' && num(r.createdAt),
   events: (r) =>

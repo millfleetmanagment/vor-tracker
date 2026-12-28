@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { logVor, newVehicle, setArchived, uid } from '../../data/actions';
+import { logVor, movePhotos, newVehicle, setArchived, uid } from '../../data/actions';
 import { drafts } from '../../data/drafts';
 import { categories, db, jobs, now, openJobByVehicle, vehicles } from '../../data/store';
 import { checkTimes, quickDates } from '../../domain/jobs';
@@ -8,6 +8,7 @@ import { fromInput, thisMinute, toInput } from '../../domain/time';
 import type { Job, Priority, Vehicle } from '../../domain/types';
 import { Area, Choice, DateField, DateTime, Page, Plate, ReasonIcon, RegInput, Text, useDraft, VehicleRow } from '../components';
 import { go } from '../router';
+import { Photos } from './photos';
 
 export const locations = () => [...new Set([...jobs.value].sort((a, b) => b.createdAt - a.createdAt).map((j) => j.location).filter(Boolean))];
 export const parseMileage = (s: string): number | null | 'bad' => {
@@ -16,6 +17,8 @@ export const parseMileage = (s: string): number | null | 'bad' => {
 };
 
 interface LogDraft {
+  /** Chosen up front, so photos can be saved before the VOR is. */
+  jobId: string;
   vehicleId: string; newReg: string; search: string; categoryId: string; off: string; detail: string; mileage: string;
   location: string; priority: Priority; expected: string; more: boolean; past: boolean; returned: string; fix: string;
 }
@@ -27,7 +30,7 @@ export function LogVor({ query }: { query: URLSearchParams }) {
   const day = query.get('d');
   const key = (past ? 'log-past' : 'log') + (day ? `:${day}` : '');
   const { value: f, update, clear, banner } = useDraft<LogDraft>(key, () => ({
-    vehicleId: '', newReg: '', search: query.get('q') ?? '', categoryId: '', off: day ? `${day}T08:00` : toInput(thisMinute()), detail: '', mileage: '',
+    jobId: uid(), vehicleId: '', newReg: '', search: query.get('q') ?? '', categoryId: '', off: day ? `${day}T08:00` : toInput(thisMinute()), detail: '', mileage: '',
     location: '', priority: 'normal', expected: '', more: past, past, returned: '', fix: '',
   }));
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +42,7 @@ export function LogVor({ query }: { query: URLSearchParams }) {
     if (open && !f.past) {
       // Already VOR: go to that job, carrying over any fault already typed here.
       if (f.categoryId) drafts.set(`fault:${open.id}:new`, { categoryId: f.categoryId, detail: f.detail, main: false });
+      void movePhotos(f.jobId, open.id);
       clear();
       go(`/job/${open.id}?already=1`, true);
       return;
@@ -72,8 +76,8 @@ export function LogVor({ query }: { query: URLSearchParams }) {
     const problem = checkTimes({ vehicleId, offAt, returnedAt }, jobs.value, Date.now());
     if (problem) return setError(problem);
     const job: Job = {
-      id: uid(), vehicleId, offAt, returnedAt, mileage, location: f.location.trim(), priority: f.priority,
-      faults: [{ id: uid(), categoryId: category.id, categoryName: category.name, detail: f.detail.trim(), doneAt: returnedAt }],
+      id: f.jobId, vehicleId, offAt, returnedAt, mileage, location: f.location.trim(), priority: f.priority,
+      faults: [{ id: uid(), categoryId: category.id, categoryName: category.name, detail: f.detail.trim(), doneAt: returnedAt }], parts: [],
       expectedBack: f.past ? null : f.expected || null, fixSummary: f.past ? f.fix.trim() : '', notRepeat: false, createdAt: Date.now(),
     };
     saving.current = true;
@@ -119,6 +123,7 @@ export function LogVor({ query }: { query: URLSearchParams }) {
       {!f.more ? <button class="btn" onClick={() => update({ more: true })}>Add details (optional)</button> : (
         <>
           <Area label="Fault details" value={f.detail} onValue={(detail) => set({ detail })} rows={2} />
+          <div class="field"><span class="label">Photos</span><Photos jobId={f.jobId} link={false} onAdded={() => update({})} /></div>
           <Text label="Mileage" inputMode="numeric" value={f.mileage} onValue={(mileage) => set({ mileage })} />
           {!f.past && (
             <>

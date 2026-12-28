@@ -9,7 +9,7 @@ const t = (s: string) => fromInput(s)!;
 const NOW = t('2026-12-28T12:00');
 let n = 0;
 export const job = (off: string, back: string | null, extra: Partial<Job> = {}): Job => ({
-  id: `j${++n}`, vehicleId: 'v1', offAt: t(off), returnedAt: back ? t(back) : null, mileage: null, location: '', priority: 'normal',
+  id: `j${++n}`, vehicleId: 'v1', offAt: t(off), returnedAt: back ? t(back) : null, parts: [], mileage: null, location: '', priority: 'normal',
   faults: [{ id: `f${n}`, categoryId: 'brakes', categoryName: 'Brakes', detail: '', doneAt: null }],
   expectedBack: null, fixSummary: '', notRepeat: false, createdAt: 0, ...extra,
 });

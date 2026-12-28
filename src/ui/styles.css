@@ -5,6 +5,7 @@
   --vor: #b5121b; --vor-soft: #fbe3e3; --vor-ink: #8f0c14;
   --ok: #0b6b39; --ok-soft: #dcf1e4; --ok-ink: #07522b;
   --late: #ffb81c; --late-soft: #ffedc2; --late-ink: #5c3a00;
+  --ready: #0b5cad;
   --dock: 142px;
 }
 @media (prefers-color-scheme: dark) {
@@ -218,12 +219,11 @@ i.ok { background: var(--ok); } i.vor { background: var(--vor); }
 .entry > .muted { padding-left: 54px; }
 
 /* Calendar */
-.key { display: flex; gap: 20px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .key i, .cal i { font-style: normal; font-weight: 700; font-size: 16px; line-height: 1.25; padding: 0 5px; border-radius: 5px; color: #fff; }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .cal > * { min-width: 0; text-align: center; }
 .cal-head { font-weight: 700; font-size: 16px; color: var(--muted); }
-.cal-off { padding-top: 5px; color: var(--muted); }
 .cal button { min-height: 80px; padding: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .cal .today { border: 3px solid var(--ink); }
 
@@ -239,3 +239,23 @@ i.ok { background: var(--ok); } i.vor { background: var(--vor); }
 /* Room to scroll the last controls clear of the Undo message */
 body:has(.toast) .page.main { padding-bottom: calc(var(--dock) + 100px + env(safe-area-inset-bottom)); }
 body:has(.toast) .page.sub { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+
+/* Parts, photos, import */
+.tag.ready { background: var(--ready); color: #fff; }
+.notice.ready { border-color: var(--ready); }
+.part { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 0; }
+.part-main { flex: 1; min-width: 0; min-height: 64px; padding: 12px 0 12px 14px; border: 0; background: none; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.part-main .job-top { justify-content: flex-start; margin-bottom: 4px; }
+.stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; }
+.stepper .btn { padding: 0; font-size: 28px; }
+.stepper input { text-align: center; font-weight: 700; }
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photos button { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+.photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photos span { position: absolute; inset: auto 0 0; padding: 4px; background: rgb(0 0 0 / .75); color: #fff; font-weight: 700; font-size: 16px; }
+.photo-full { width: 100%; border-radius: 8px; }
+.icon-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding-inline: 8px; }
+i.due { background: var(--late); color: #241700; }
+.cal i.due { color: #241700; }
+.cal .future { background: none; color: var(--muted); }
+.day-section.late > h2 { border-color: var(--late); }

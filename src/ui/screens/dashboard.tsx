@@ -81,6 +81,7 @@ export function Dashboard() {
         <Empty title="No vehicles yet">
           <p>Tap + VOR to log your first one. You can add the vehicle as you go with just its reg.</p>
           <div class="stack">
+            <button class="btn" onClick={() => go('/import')}>Import my fleet list</button>
             <button class="btn" onClick={() => go('/vehicle/new')}>Add a vehicle</button>
             <button class="btn" onClick={() => void loadSample()}>Try it with sample data</button>
           </div>

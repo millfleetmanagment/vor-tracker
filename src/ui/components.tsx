@@ -4,13 +4,14 @@ import { signal } from '@preact/signals';
 import { drafts } from '../data/drafts';
 import { eventsFor, now, openJobByVehicle, toast } from '../data/store';
 import { isOverdue, mainReason, statusAt, timeOff } from '../domain/jobs';
+import { readyToFit } from '../domain/parts';
 import { fmtDate, fmtDateTime, fmtDuration, fromInput, thisMinute, toInput } from '../domain/time';
 import { STATUS_LABEL, type Job, type Vehicle } from '../domain/types';
 import { back, go } from './router';
 
 export const Plate = ({ reg, big }: { reg: string; big?: boolean }) => <span class={`plate${big ? ' big' : ''}`}>{reg}</span>;
 
-export type Tone = 'vor' | 'late' | 'ok' | 'plain' | 'urgent';
+export type Tone = 'vor' | 'late' | 'ok' | 'plain' | 'urgent' | 'ready';
 export const Tag = ({ tone, children }: { tone: Tone; children: ComponentChildren }) => <span class={`tag ${tone}`}>{children}</span>;
 
 /** Shared line style for every icon in the app. */
@@ -58,6 +59,7 @@ export function JobCard({ job, vehicle }: { job: Job; vehicle: Vehicle | undefin
       <span class="tags">
         {job.priority === 'urgent' && <Tag tone="urgent">Urgent</Tag>}
         <Tag tone="plain">{statusText(job)}</Tag>
+        {readyToFit(job) && <Tag tone="ready">Ready to fit</Tag>}
         {late && <Tag tone="late">Overdue: {fmtDate(job.expectedBack!)}</Tag>}
       </span>
       {(job.location || (job.expectedBack && !late)) && (

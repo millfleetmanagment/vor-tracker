@@ -30,6 +30,7 @@ test('undo removes a mistaken VOR and its new vehicle', async ({ page }) => {
   await page.goto('/');
   await logNew(page, 'ZZ12 ABC', 'Engine');
   await btn(page, 'Undo').click();
+  await expect(saved(page)).toContainText('Undone');
   await page.goto('/');
   await expect(page.getByText('No vehicles yet')).toBeVisible();
 });
@@ -162,7 +163,7 @@ test('every control is at least 48px tall and nothing scrolls sideways', async (
   await page.goto('/#/');
   await page.locator('.job').first().click();
   const jobPath = new URL(page.url()).hash.slice(1);
-  for (const path of ['/', '/fleet', '/more', '/log', '/log?past=1', '/backup', '/reasons', '/vehicle/new', '/help', '/daily', '/calendar', '/export', '/history', '/notes', '/notes/new', jobPath, `${jobPath}/fix`, `${jobPath}/status`, `${jobPath}/fault`, `${jobPath}/edit`]) {
+  for (const path of ['/', '/fleet', '/more', '/log', '/log?past=1', '/backup', '/reasons', '/vehicle/new', '/help', '/daily', '/calendar', '/export', '/history', '/notes', '/notes/new', '/import', '/parts', `${jobPath}/part/new`, jobPath, `${jobPath}/fix`, `${jobPath}/status`, `${jobPath}/fault`, `${jobPath}/edit`]) {
     await page.goto(`/#${path}`);
     await expect(page.locator('h1').first()).toBeVisible();
     const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, select, summary, .tick, input:not([type=checkbox])')]

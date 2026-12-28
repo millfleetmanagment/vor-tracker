@@ -1,5 +1,6 @@
 import type { Day } from './daily';
 import { byUrgency, faultLabel, isOverdue, mainReason, statusAt, timeOff } from './jobs';
+import { outstanding, partLabel, partStage, readyToFit } from './parts';
 import { dateOf, fmtDate, fmtDateTime, fmtDuration, timeOf } from './time';
 import { STATUS_LABEL, type Job, type JobEvent, type Vehicle } from './types';
 
@@ -26,6 +27,9 @@ export function vorListText(open: Job[], look: Lookup, now: number): string {
       ...(left.length ? left.map(faultLabel) : [`${faults(job)} (fixed, not yet returned)`]),
       `Status: ${statusOn(look.events(job.id), now)}`,
     );
+    if (readyToFit(job)) lines.push('Parts: all arrived, ready to fit');
+    const waiting = outstanding(job).map((p) => `${partLabel(p)} ${partStage(p) === 'ordered' ? 'on order' : 'to order'}`);
+    if (waiting.length) lines.push(`Parts: ${waiting.join(', ')}`);
     if (job.location) lines.push(`Location: ${job.location}`);
     lines.push(`Off road: ${fmtDuration(timeOff(job, now))} (since ${fmtDate(dateOf(job.offAt))})`);
     if (job.expectedBack) lines.push(`Expected back: ${fmtDate(job.expectedBack)}${isOverdue(job, now) ? ' - OVERDUE' : ''}`);
@@ -109,9 +113,20 @@ export function dayDetailCsv(days: Day[], look: Lookup): string {
 
 export const historyCsv = (jobs: Job[], look: Lookup): string =>
   toCsv([
-    [...VEHICLE_HEAD, 'Main reason', 'Faults', 'Off road from', 'Returned', 'Hours off road', 'Work done', 'Mileage'],
+    [...VEHICLE_HEAD, 'Main reason', 'Faults', 'Off road from', 'Returned', 'Hours off road', 'Work done', 'Parts', 'Mileage'],
     ...jobs.map((j): Cell[] => [
       ...vehicleCells(look.vehicle(j.vehicleId)), mainReason(j), faults(j), ukTime(j.offAt), ukTime(j.returnedAt),
-      hours(j.returnedAt! - j.offAt), j.fixSummary, j.mileage ?? '',
+      hours(j.returnedAt! - j.offAt), j.fixSummary, j.parts.map(partLabel).join('; '), j.mileage ?? '',
     ]),
   ]);
+
+/** Everything still to order, by vehicle, to send to a supplier or stores. */
+export function partsText(open: Job[], look: Lookup, now: number): string {
+  const lines = [`Parts outstanding ${fmtDateTime(now)}`];
+  for (const stage of ['needed', 'ordered'] as const) {
+    lines.push('', stage === 'needed' ? 'TO ORDER' : 'ON ORDER');
+    const rows = open.flatMap((j) => j.parts.filter((p) => partStage(p) === stage).map((p) => `- ${partLabel(p)}${p.supplier ? `, ${p.supplier}` : ''}: ${name(look.vehicle(j.vehicleId))}`));
+    lines.push(...(rows.length ? rows : ['None']));
+  }
+  return lines.join('\n');
+}

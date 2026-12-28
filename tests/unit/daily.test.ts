@@ -8,7 +8,7 @@ const t = (s: string) => fromInput(s)!;
 const NOW = t('2026-12-28T12:00');
 let n = 0;
 const job = (off: string, back: string | null, extra: Partial<Job> = {}): Job => ({
-  id: `j${++n}`, vehicleId: 'v', offAt: t(off), returnedAt: back ? t(back) : null, mileage: null, location: '', priority: 'normal',
+  id: `j${++n}`, vehicleId: 'v', offAt: t(off), returnedAt: back ? t(back) : null, parts: [], mileage: null, location: '', priority: 'normal',
   faults: [{ id: 'f', categoryId: 'c', categoryName: 'Brakes', detail: 'Worn', doneAt: null }], expectedBack: null, fixSummary: '', notRepeat: false, createdAt: 0, ...extra,
 });
 const totals = (date: string, jobs: Job[]) => {
@@ -105,6 +105,6 @@ Ramp 2 out of use`);
     const days = [dayLog('2026-12-23', jobs, NOW)];
     expect(dayTotalsCsv(days, () => 'x').split('\r\n')[1]).toBe('23/12/2026,1,1,1,1,x');
     expect(dayDetailCsv(days, look).trim().split('\r\n')).toHaveLength(4);
-    expect(historyCsv([jobs[1]!], look)).toContain('"Van, long",,Brakes,Brakes: Worn,23/12/2026 08:00,23/12/2026 11:00,3,New pads,');
+    expect(historyCsv([jobs[1]!], look)).toContain('"Van, long",,Brakes,Brakes: Worn,23/12/2026 08:00,23/12/2026 11:00,3,New pads,,');
   });
 });

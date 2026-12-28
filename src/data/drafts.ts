@@ -25,6 +25,14 @@ export const drafts = {
       localStorage.removeItem(PREFIX + key);
     } catch { /* nothing to clear */ }
   },
+  /** Whether any half-typed form mentions this text, such as the id of a VOR not saved yet. */
+  mention(text: string): boolean {
+    try {
+      return Object.keys(localStorage).some((k) => k.startsWith(PREFIX) && localStorage.getItem(k)!.includes(text));
+    } catch {
+      return true;
+    }
+  },
   clearAll(): void {
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) localStorage.removeItem(k);

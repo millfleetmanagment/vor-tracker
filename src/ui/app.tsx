@@ -12,14 +12,16 @@ import { LogVor } from './screens/log';
 import { BackupPage, HelpPage, More, ReasonsPage } from './screens/more';
 import { CalendarPage, DailyLog, ExportPage } from './screens/daily';
 import { HistoryPage } from './screens/history';
-import { Parts } from './screens/later';
+import { ImportPage } from './screens/import';
+import { PartPage, PartsScreen } from './screens/parts';
+import { PhotoPage } from './screens/photos';
 import { NotePage, NotesPage } from './screens/notes';
 
 const TABS: { to: string; label: string; icon: string; screen: ComponentType }[] = [
   { to: '/', label: 'Dashboard', icon: 'M3 12 12 4l9 8M6 10v10h12V10M10 20v-6h4v6', screen: Dashboard },
   { to: '/daily', label: 'Daily Log', icon: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h4', screen: DailyLog },
   { to: '/fleet', label: 'Fleet', icon: 'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4', screen: Fleet },
-  { to: '/parts', label: 'Parts', icon: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', screen: Parts },
+  { to: '/parts', label: 'Parts', icon: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', screen: PartsScreen },
   { to: '/more', label: 'More', icon: 'M4 7h16M4 12h16M4 17h16', screen: More },
 ];
 
@@ -73,10 +75,13 @@ function Screen() {
     if (sub === 'edit') return <JobEdit key={key} id={id} />;
     if (sub === 'status') return <StatusPage key={key} id={id} />;
     if (sub === 'fault') return <FaultPage key={key} id={id} faultId={subId} />;
+    if (sub === 'part') return <PartPage key={key} id={id} partId={subId ?? 'new'} />;
+    if (sub === 'photo') return <PhotoPage key={key} jobId={id} photoId={subId ?? ''} />;
     if (sub === 'event') return <EventPage key={key} id={id} eventId={subId ?? ''} />;
     return <JobPage key={key} id={id} already={query.has('already')} />;
   }
   if (a === 'calendar') return <CalendarPage month={query.get('m')} />;
+  if (a === 'import') return <ImportPage />;
   if (a === 'export') return <ExportPage />;
   if (a === 'history') return <HistoryPage query={query} />;
   if (a === 'notes') return id ? <NotePage key={key} id={id} /> : <NotesPage />;

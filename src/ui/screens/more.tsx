@@ -38,6 +38,7 @@ export function More() {
         <Item icon="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" title="Calendar" text="What went VOR and returned each day" to="/calendar" />
         <Item icon="M12 3v12M7 10l5 5 5-5M4 20h16" title="Export daily log" text="Any dates, as a spreadsheet file" to="/export" />
         <button class="card row" onClick={() => go('/backup')}><Icon d="M4 7c0-5 16-5 16 0v10c0 5-16 5-16 0zM4 7c0 5 16 5 16 0M4 12c0 5 16 5 16 0" /><span class="grow"><b>Backup and restore</b><span class="muted">{backupDue() ?? (last ? `Last backed up ${fmtDateTime(last)}` : 'Not backed up yet')}</span></span></button>
+        <Item icon="M12 15V3M7 8l5-5 5 5M4 20h16" title="Import vehicles" text="From a spreadsheet or CSV file" to="/import" />
         <button class="card row" onClick={() => go('/reasons')}><Icon d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10" /><span class="grow"><b>Reasons</b><span class="muted">Edit the list you choose from</span></span></button>
         <button class="card row" onClick={() => go('/help')}><Icon d="M7 2.500h10v19H7zM11 18.500h2" /><span class="grow"><b>Install and offline</b><span class="muted">{isInstalled() ? 'Installed on this phone' : 'How to add it to your home screen'}</span></span></button>
       </div>
@@ -70,7 +71,7 @@ export function BackupPage() {
     try {
       const at = Date.now();
       const name = `vor-tracker-backup-${toInput(at).replace('T', '-').replace(':', '')}.json`;
-      await send({ file: new File([encodeBackup(await exportAll(), at)], name, { type: 'application/json' }), at });
+      await send({ file: new File(encodeBackup(await exportAll(), at), name, { type: 'application/json' }), at });
     } catch (e) {
       console.error(e);
       setError("The backup couldn't be made. Try again.");

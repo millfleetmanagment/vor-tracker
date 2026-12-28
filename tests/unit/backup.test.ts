@@ -7,7 +7,7 @@ import type { Snapshot } from '../../src/domain/types';
 const sample = (): Snapshot => ({
   vehicles: [{ id: 'v1', reg: 'ZZ12 ABC', fleetNo: '1', makeModel: 'Van', depot: 'A', notes: '', archivedAt: null, createdAt: 1 }],
   jobs: [{
-    id: 'j1', vehicleId: 'v1', offAt: 10, returnedAt: null, mileage: 5, location: '', priority: 'normal', expectedBack: '2026-12-30', fixSummary: '',
+    id: 'j1', vehicleId: 'v1', offAt: 10, returnedAt: null, parts: [{ id: 'pt1', name: 'Shells', partNo: 'X1', qty: 2, supplier: 'S', neededOn: '2026-12-28', orderedOn: null, arrivedOn: null }], mileage: 5, location: '', priority: 'normal', expectedBack: '2026-12-30', fixSummary: '',
     notRepeat: false, createdAt: 1, faults: [{ id: 'f1', categoryId: 'c1', categoryName: 'Engine', detail: 'Knock', doneAt: null }],
   }],
   events: [{ id: 'e1', jobId: 'j1', at: 12, loggedAt: 12, type: 'note', text: 'Bottom end' }],
@@ -21,7 +21,7 @@ const sample = (): Snapshot => ({
 describe('backup file', () => {
   it('restores everything, photos byte for byte', async () => {
     const db = await openStorage(() => {}, 'restore');
-    const { data, createdAt } = decodeBackup(encodeBackup(sample(), 99));
+    const { data, createdAt } = decodeBackup(encodeBackup(sample(), 99).join(''));
     await db.replaceAll(data);
     expect(createdAt).toBe(99);
     const loaded = { ...(await db.load()), photos: await db.loadPhotos() };
@@ -29,20 +29,21 @@ describe('backup file', () => {
     expect(new Uint8Array(loaded.photos[0]!.data)).toEqual(new Uint8Array(sample().photos[0]!.data));
   });
   it('still restores a Stage 1 backup, which had no notes', () => {
-    const f = JSON.parse(encodeBackup(sample(), 99));
+    const f = JSON.parse(encodeBackup(sample(), 99).join(''));
     f.version = 1;
     delete f.data.notes;
+    delete f.data.jobs[0].parts;
     delete f.counts.notes;
     const { data } = decodeBackup(JSON.stringify(f));
-    expect(data).toEqual({ ...sample(), notes: [] });
+    expect(data).toEqual({ ...sample(), notes: [], jobs: [{ ...sample().jobs[0], parts: [] }] });
   });
   const broken = (change: (f: any) => void) => {
-    const f = JSON.parse(encodeBackup(sample(), 99));
+    const f = JSON.parse(encodeBackup(sample(), 99).join(''));
     change(f);
     return () => decodeBackup(JSON.stringify(f));
   };
   it('refuses damaged, foreign or newer files', () => {
-    expect(() => decodeBackup(encodeBackup(sample(), 99).slice(0, -20))).toThrow(/damaged/);
+    expect(() => decodeBackup(encodeBackup(sample(), 99).join('').slice(0, -20))).toThrow(/damaged/);
     expect(() => decodeBackup('{"a":1}')).toThrow(/isn't a VOR Tracker/);
     expect(() => decodeBackup('null')).toThrow(/isn't a VOR Tracker/);
     expect(broken((f) => { f.version = 99; })).toThrow(/newer version/);

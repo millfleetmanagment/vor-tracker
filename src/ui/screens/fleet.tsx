@@ -26,7 +26,7 @@ export function Fleet() {
   });
   return (
     <>
-      <div class="section-head"><h1>Fleet</h1><button class="btn small" onClick={() => go('/vehicle/new')}>Add vehicle</button></div>
+      <div class="section-head"><h1>Fleet</h1><span class="tags"><button class="btn small" onClick={() => go('/import')}>Import</button><button class="btn small" onClick={() => go('/vehicle/new')}>Add vehicle</button></span></div>
       <div class="chips" role="group" aria-label="Status">
         {SHOW.map((s) => <button key={s.value} class={`chip${s.value === show ? ' on' : ''}`} aria-pressed={s.value === show} onClick={() => filter(s.value, depot)}>{s.label}</button>)}
       </div>
@@ -42,7 +42,7 @@ export function Fleet() {
       <div class="list">{list.map((v) => <VehicleRow key={v.id} vehicle={v} onPick={() => go(`/vehicle/${v.id}`)} />)}</div>
       {!list.length && (vehicles.value.length
         ? <Empty title="No vehicles match"><button class="btn" onClick={() => filter('all', '')}>Show all</button></Empty>
-        : <Empty title="No vehicles yet"><p>Add them one at a time here, or as you log each VOR. Importing a spreadsheet comes in Stage 3.</p></Empty>)}
+        : <Empty title="No vehicles yet"><p>Import your spreadsheet, add them one at a time, or add each one as you log its VOR.</p><button class="btn primary" onClick={() => go('/import')}>Import a list</button></Empty>)}
     </>
   );
 }

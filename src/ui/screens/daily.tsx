@@ -2,9 +2,9 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { saveDayNote } from '../../data/actions';
 import { saveFile } from '../../data/files';
-import { db, jobs, lookup, now, toast } from '../../data/store';
+import { db, jobs, lookup, now, openJobs, toast } from '../../data/store';
 import { addMonths, datesBetween, dayLog, monthGrid, type Day } from '../../domain/daily';
-import { faultLabel, timeOff } from '../../domain/jobs';
+import { byUrgency, faultLabel, timeOff } from '../../domain/jobs';
 import { dayDetailCsv, dayReportText, dayTotalsCsv, statusOn } from '../../domain/report';
 import { addDays, dateOf, fmtDate, fmtDuration, isDate, timeOf } from '../../domain/time';
 import type { Job } from '../../domain/types';
@@ -47,10 +47,9 @@ function DayNote({ date }: { date: string }) {
 export function DailyLog() {
   const today = dateOf(now.value);
   const asked = parsePath(path.value).query.get('d');
-  const date = asked && isDate(asked) && asked <= today ? asked : today;
-  const day = dayLog(date, jobs.value, now.value);
+  const date = asked && isDate(asked) ? asked : today;
   const open = (d: string) => go(d === today ? '/daily' : `/daily?d=${d}`, true);
-  const heading = day.isToday ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : null;
+  const heading = date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : null;
   return (
     <>
       <div class="day-nav">
@@ -58,8 +57,34 @@ export function DailyLog() {
         <button class="day-title" aria-label={`${fmtDate(date)}. Open calendar`} onClick={() => go(`/calendar?m=${date.slice(0, 7)}`)}>
           {heading && <small>{heading}</small>}<h1>{fmtDate(date)}</h1><span class="link">Calendar</span>
         </button>
-        <button class="btn arrow" aria-label="Next day" disabled={day.isToday} onClick={() => open(addDays(date, 1))}><Icon d={RIGHT} /></button>
+        <button class="btn arrow" aria-label="Next day" onClick={() => open(addDays(date, 1))}><Icon d={RIGHT} /></button>
       </div>
+      {date > today ? <FutureDay date={date} today={() => open(today)} /> : <PastDay date={date} today={() => open(today)} />}
+      <DayNote key={date} date={date} />
+    </>
+  );
+}
+
+const dueOn = (date: string) => openJobs.value.filter((j) => j.expectedBack === date).sort(byUrgency);
+
+/** Nothing has happened yet, so this shows what's expected. The full log starts at midnight. */
+function FutureDay({ date, today }: { date: string; today: () => void }) {
+  const due = dueOn(date);
+  return (
+    <>
+      <button class="btn" onClick={today}>Back to today</button>
+      <Section title="Expected back" tone="late" jobs={due} none="Nothing has this as its expected back date.">
+        {(j) => <Entry key={j.id} job={j} side={<><small>Off road</small>{fmtDuration(timeOff(j, now.value))}</>} />}
+      </Section>
+      <p class="muted">The log for this day starts by itself at midnight.</p>
+    </>
+  );
+}
+
+function PastDay({ date, today }: { date: string; today: () => void }) {
+  const day = dayLog(date, jobs.value, now.value);
+  return (
+    <>
       <div class="sum">
         <div><b>{day.start}</b>Start of day</div>
         <div class="vor"><b>+{day.went.length}</b>Went VOR</div>
@@ -68,7 +93,7 @@ export function DailyLog() {
       </div>
       <div class="pair">
         <button class="btn" onClick={() => void copyText(dayReportText(day, lookup, db.value.dayNotes.get(date)?.text ?? ''), 'Day report copied')}>Copy day report</button>
-        {day.isToday ? <button class="btn" onClick={() => go('/export')}>Export dates</button> : <button class="btn" onClick={() => open(today)}>Back to today</button>}
+        {day.isToday ? <button class="btn" onClick={() => go('/export')}>Export dates</button> : <button class="btn" onClick={today}>Back to today</button>}
       </div>
       <Section title="Returned" tone="ok" jobs={day.returned} none="Nothing returned.">
         {(j) => (
@@ -93,7 +118,6 @@ export function DailyLog() {
           </Entry>
         )}
       </Section>
-      <DayNote key={date} date={date} />
     </>
   );
 }
@@ -112,19 +136,27 @@ export function CalendarPage({ month: asked }: { month: string | null }) {
       <div class="day-nav">
         <button class="btn arrow" aria-label="Previous month" onClick={() => show(addMonths(month, -1))}><Icon d={LEFT} /></button>
         <h2 class="grow">{MONTHS[Number(month.slice(5)) - 1]} {month.slice(0, 4)}</h2>
-        <button class="btn arrow" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => show(addMonths(month, 1))}><Icon d={RIGHT} /></button>
+        <button class="btn arrow" aria-label="Next month" onClick={() => show(addMonths(month, 1))}><Icon d={RIGHT} /></button>
       </div>
-      <p class="key"><span><i class="vor">+2</i> went VOR</span><span><i class="ok">−1</i> returned</span></p>
+      <p class="key"><span><i class="vor">+2</i> went VOR</span><span><i class="ok">−1</i> returned</span><span><i class="due">1</i> due back</span></p>
       <div class="cal">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span class="cal-head" key={d}>{d}</span>)}
         {days.map((d, i) => {
           if (d === null) return <span key={i} />;
-          if (typeof d === 'string') return <span class="cal-off" key={d}>{Number(d.slice(8))}</span>;
+          const due = dueOn(typeof d === 'string' ? d : d.date).length;
+          if (typeof d === 'string') {
+            return (
+              <button key={d} class="future" aria-label={`${fmtDate(d)}: ${due} due back`} onClick={() => go(`/daily?d=${d}`, true)}>
+                <b>{Number(d.slice(8))}</b>{due > 0 && <i class="due">{due}</i>}
+              </button>
+            );
+          }
           return (
             <button key={d.date} class={d.isToday ? 'today' : ''} aria-label={`${fmtDate(d.date)}: ${d.went.length} went VOR, ${d.returned.length} returned`} onClick={() => go(`/daily?d=${d.date}`, true)}>
               <b>{Number(d.date.slice(8))}</b>
               {d.went.length > 0 && <i class="vor">+{d.went.length}</i>}
               {d.returned.length > 0 && <i class="ok">−{d.returned.length}</i>}
+              {d.isToday && due > 0 && <i class="due">{due}</i>}
             </button>
           );
         })}

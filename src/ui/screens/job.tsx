@@ -5,11 +5,14 @@ import {
 } from '../../data/actions';
 import { categories, db, eventsFor, jobs, now } from '../../data/store';
 import { checkTimes, faultLabel, isOverdue, mainReason, quickDates, repeatOf, timeOff } from '../../domain/jobs';
+import { outstanding, readyToFit } from '../../domain/parts';
 import { dateOf, fmtDate, fmtDateTime, fmtDuration, fromInput, thisMinute, toInput } from '../../domain/time';
 import { STATUS_LABEL, STATUSES, type Job, type JobEvent, type Priority, type Status } from '../../domain/types';
 import { Area, Choice, confirmFirst, DateField, DateTime, Page, Plate, ReasonIcon, statusText, Tag, Text, useDraft } from '../components';
 import { back, go } from '../router';
 import { Missing } from './fleet';
+import { JobParts, PartsWarning } from './parts';
+import { Photos } from './photos';
 import { locations, parseMileage } from './log';
 
 const regOf = (job: Job) => db.value.vehicles.get(job.vehicleId)?.reg ?? 'Unknown';
@@ -78,6 +81,7 @@ export function JobPage({ id, already }: { id: string; already: boolean }) {
       <div class="tags">
         {job.priority === 'urgent' && <Tag tone="urgent">Urgent</Tag>}
         {late && <Tag tone="late">Overdue: {fmtDate(job.expectedBack!)}</Tag>}
+        {readyToFit(job) && <Tag tone="ready">Ready to fit</Tag>}
         {repeat && <Tag tone="late">Repeat fault</Tag>}
       </div>
       {repeat && (
@@ -111,6 +115,11 @@ export function JobPage({ id, already }: { id: string; already: boolean }) {
       </div>
       {open && <button class="btn" onClick={() => go(`/job/${id}/fault`)}>Add a fault</button>}
 
+      <JobParts job={job} />
+
+      <h2>Photos</h2>
+      <Photos jobId={id} />
+
       <div class="section-head"><h2>Details</h2><button class="btn small" onClick={() => go(`/job/${id}/edit`)}>Edit</button></div>
       <dl class="facts">
         <div><dt>Off road from</dt><dd>{fmtDateTime(job.offAt)}</dd></div>
@@ -127,7 +136,7 @@ export function JobPage({ id, already }: { id: string; already: boolean }) {
         void addNote(id, note.value.text).then((ok) => { if (ok) { note.update({ text: '' }); note.clear(); } });
       }}>Save note</button>
       <Timeline job={job} />
-      <button class="btn danger-text" onClick={() => confirmFirst('Delete this VOR?', `This removes the whole record for ${regOf(job)}, including its notes and timeline. If it was only closed or dated wrongly, edit it instead.`, 'Delete VOR', () => {
+      <button class="btn danger-text" onClick={() => confirmFirst('Delete this VOR?', `This removes the whole record for ${regOf(job)}, including its notes, parts, photos and timeline. If it was only closed or dated wrongly, edit it instead.`, 'Delete VOR', () => {
         void deleteJob(job).then((ok) => { if (ok) back('/'); });
       })}>Delete this VOR</button>
     </Page>
@@ -152,7 +161,7 @@ export function FixPage({ id }: { id: string }) {
   };
   return (
     <Page title={`Mark ${regOf(job)} fixed`} error={error} fallback={`/job/${id}`}
-      action={<button class="btn go" onClick={() => void save()}>{left.length ? 'Return anyway' : 'Back on road'}</button>}>
+      action={<button class="btn go" onClick={() => void save()}>{left.length || outstanding(job).length ? 'Return anyway' : 'Back on road'}</button>}>
       {banner}
       {left.length > 0 && (
         <div class="notice late col">
@@ -161,6 +170,7 @@ export function FixPage({ id }: { id: string }) {
           <button class="btn" onClick={() => void tickFaults(job, left.map((x) => x.id), true)}>{left.length === 1 ? 'Tick it off' : 'Tick all off'}</button>
         </div>
       )}
+      <PartsWarning job={job} />
       <Area label="What did you do?" value={f.fix} onValue={(fix) => update({ fix })} placeholder="e.g. Replaced front pads and discs" />
       <DateTime label="Returned" value={f.returned} onValue={(returned) => { setError(null); update({ returned }); }} />
       {ts !== null && ts >= job.offAt && <p class="headline"><small>Total time off road</small>{fmtDuration(ts - job.offAt)}</p>}
