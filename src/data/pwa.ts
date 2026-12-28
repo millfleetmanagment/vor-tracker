@@ -27,17 +27,24 @@ export async function checkForUpdate(): Promise<'latest' | 'found' | 'offline'> 
   return registration.installing || registration.waiting ? 'found' : 'latest';
 }
 
+/** Asks the installed version what it is. If this page is a different one, reloads onto it, once. */
+function matchInstalledVersion(): void {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = (e: MessageEvent<number>) => {
+    const installed = String(e.data);
+    if (installed === String(__BUILT__) || sessionStorage.getItem('vor-reloaded-for') === installed) return;
+    sessionStorage.setItem('vor-reloaded-for', installed);
+    location.reload();
+  };
+  navigator.serviceWorker.controller?.postMessage('version', [port2]);
+}
+
 export function startPwa(): void {
   void askToPersist().catch(() => {});
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  // Whenever a new version takes over, load it. Skipped on first install, when there was no old version.
-  if (navigator.serviceWorker.controller) {
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-  } else {
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-    }, { once: true });
-  }
+  // Catches a switch that happened before this page was listening, as well as later ones.
+  matchInstalledVersion();
+  navigator.serviceWorker.addEventListener('controllerchange', matchInstalledVersion);
   void navigator.serviceWorker.register('./sw.js').then((reg) => {
     registration = reg;
     // Downloaded last time but never started: switch now, before anything has been tapped.

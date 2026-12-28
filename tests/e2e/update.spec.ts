@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,9 +19,14 @@ test('updates are offered, install without losing data, and start by themselves 
   });
   await new Promise<void>((ok) => server.listen(0, ok));
   const url = `http://localhost:${(server.address() as { port: number }).port}/`;
+  let built = /BUILT = (\d+)/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))![1]!;
   const publish = (title: string) => {
-    writeFileSync(join(dir, 'index.html'), readFileSync(join(dir, 'index.html'), 'utf8').replace(/<title>.*<\/title>/, `<title>${title}</title>`));
-    writeFileSync(join(dir, 'sw.js'), readFileSync(join(dir, 'sw.js'), 'utf8').replace(/vor-app-[\w-]+/, `vor-app-${title}`));
+    const next = String(Number(built) + 60_000);
+    const edit = (name: string, change: (s: string) => string) => writeFileSync(join(dir, name), change(readFileSync(join(dir, name), 'utf8')));
+    edit('index.html', (s) => s.replace(/<title>.*<\/title>/, `<title>${title}</title>`));
+    for (const f of readdirSync(join(dir, 'assets')).filter((n) => n.endsWith('.js'))) edit(`assets/${f}`, (s) => s.replaceAll(built, next));
+    edit('sw.js', (s) => s.replace(/vor-app-[\w-]+/, `vor-app-${title}`).replace(built, next));
+    built = next;
   };
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
@@ -42,9 +47,19 @@ test('updates are offered, install without losing data, and start by themselves 
   publish('three');
   await btn(page, 'Check for updates').click();
   await expect(btn(page, 'Restart')).toBeVisible();
-  await page.goto(url);
-  await page.reload();
+  await page.evaluate(() => location.reload());
   await expect(page).toHaveTitle('three');
+  await page.goto(url);
+  await expect(page.locator('.job')).toContainText('ZZ12 ABC');
+
+  // Closed fully and opened again.
+  publish('four');
+  await btn(page, 'More').click();
+  await btn(page, 'Check for updates').click();
+  await expect(btn(page, 'Restart')).toBeVisible();
+  await page.goto('about:blank');
+  await page.goto(url).catch(() => {}); // The app may reload itself while opening.
+  await expect(page).toHaveTitle('four');
   await expect(page.locator('.job')).toContainText('ZZ12 ABC');
   await context.close();
   server.close();
