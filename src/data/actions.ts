@@ -2,7 +2,7 @@ import { faultLabel, mainReason, statusAt } from '../domain/jobs';
 import { cleanReg } from '../domain/reg';
 import { fmtDate, fmtDateTime } from '../domain/time';
 import {
-  STATUS_LABEL, type Fault, type Job, type JobEvent, type LogEvent, type NoteEvent, type StatusEvent, type Vehicle,
+  STATUS_LABEL, type Fault, type Job, type JobEvent, type LogEvent, type Note, type NoteEvent, type StatusEvent, type Vehicle,
 } from '../domain/types';
 import { buildSample } from './sample';
 import { commit, db, eventsFor, jobs, vehicles } from './store';
@@ -119,6 +119,11 @@ export function hideCategory(id: string, hidden: boolean) {
   const c = db.value.categories.get(id);
   return c ? commit([{ table: 'categories', put: { ...c, hidden } }], hidden ? `${c.name} removed from the list` : `${c.name} is back`) : Promise.resolve(false);
 }
+
+export const saveDayNote = (date: string, text: string) =>
+  commit([text.trim() ? { table: 'dayNotes', put: { id: date, text: text.trim() } } : { table: 'dayNotes', del: date }], 'Day note saved');
+export const saveNote = (n: Note) => commit([{ table: 'notes', put: n }], 'Note saved');
+export const deleteNote = (id: string) => commit([{ table: 'notes', del: id }], 'Note deleted');
 
 export const loadSample = () => commit(buildSample(db.value.categories, vehicles.value), 'Sample data added');
 /** Real VORs logged on a sample vehicle are kept, along with that vehicle. */

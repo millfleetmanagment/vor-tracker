@@ -75,7 +75,7 @@ describe('registrations', () => {
 
 it('writes a dated VOR list', () => {
   const j = job('2026-12-25T08:00', null, { location: 'Bay 2', priority: 'urgent', expectedBack: '2026-12-27' });
-  expect(vorListText([j], () => van('AB12 CDE', { fleetNo: 'V1' }), () => [], NOW)).toBe(
+  expect(vorListText([j], { vehicle: () => van('AB12 CDE', { fleetNo: 'V1' }), events: () => [] }, NOW)).toBe(
     ['VOR list Mon 28/12/2026 12:00', 'Vehicles off road: 1', '', '1. AB12 CDE (V1) - URGENT', 'Brakes', 'Status: Awaiting diagnosis', 'Location: Bay 2',
       'Off road: 3 days 4 hours (since Fri 25/12/2026)', 'Expected back: Sun 27/12/2026 - OVERDUE'].join('\n'),
   );

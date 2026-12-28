@@ -10,7 +10,10 @@ import { Fleet, VehicleForm, VehiclePage } from './screens/fleet';
 import { EventPage, FaultPage, FixPage, JobEdit, JobPage, StatusPage } from './screens/job';
 import { LogVor } from './screens/log';
 import { BackupPage, HelpPage, More, ReasonsPage } from './screens/more';
-import { DailyLog, Parts } from './screens/later';
+import { CalendarPage, DailyLog, ExportPage } from './screens/daily';
+import { HistoryPage } from './screens/history';
+import { Parts } from './screens/later';
+import { NotePage, NotesPage } from './screens/notes';
 
 const TABS: { to: string; label: string; icon: string; screen: ComponentType }[] = [
   { to: '/', label: 'Dashboard', icon: 'M3 12 12 4l9 8M6 10v10h12V10M10 20v-6h4v6', screen: Dashboard },
@@ -73,6 +76,10 @@ function Screen() {
     if (sub === 'event') return <EventPage key={key} id={id} eventId={subId ?? ''} />;
     return <JobPage key={key} id={id} already={query.has('already')} />;
   }
+  if (a === 'calendar') return <CalendarPage month={query.get('m')} />;
+  if (a === 'export') return <ExportPage />;
+  if (a === 'history') return <HistoryPage query={query} />;
+  if (a === 'notes') return id ? <NotePage key={key} id={id} /> : <NotesPage />;
   if (a === 'backup') return <BackupPage />;
   if (a === 'reasons') return <ReasonsPage />;
   if (a === 'help') return <HelpPage />;

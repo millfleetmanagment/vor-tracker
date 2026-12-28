@@ -7,7 +7,7 @@ import { categories, db, eventsFor, jobs, now } from '../../data/store';
 import { checkTimes, faultLabel, isOverdue, mainReason, quickDates, repeatOf, timeOff } from '../../domain/jobs';
 import { dateOf, fmtDate, fmtDateTime, fmtDuration, fromInput, thisMinute, toInput } from '../../domain/time';
 import { STATUS_LABEL, STATUSES, type Job, type JobEvent, type Priority, type Status } from '../../domain/types';
-import { Area, Choice, confirmFirst, DateField, DateTime, Page, Plate, statusText, Tag, Text, useDraft } from '../components';
+import { Area, Choice, confirmFirst, DateField, DateTime, Page, Plate, ReasonIcon, statusText, Tag, Text, useDraft } from '../components';
 import { back, go } from '../router';
 import { Missing } from './fleet';
 import { locations, parseMileage } from './log';
@@ -102,6 +102,7 @@ export function JobPage({ id, already }: { id: string; already: boolean }) {
           <div class={`card fault${f.doneAt ? ' done' : ''}`} key={f.id}>
             <label class="tick">
               <input type="checkbox" checked={Boolean(f.doneAt)} onChange={() => void tickFaults(job, [f.id], !f.doneAt)} />
+              <ReasonIcon id={f.categoryId} />
               <span><b>{f.categoryName}</b>{f.detail && <span class="pre">{f.detail}</span>}<small class="muted">{f.doneAt ? `Fixed ${fmtDateTime(f.doneAt)}` : 'Not fixed yet'}</small></span>
             </label>
             <button class="btn small quiet" aria-label={`Edit ${f.categoryName}`} onClick={() => go(`/job/${id}/fault/${f.id}`)}>Edit</button>
@@ -213,8 +214,8 @@ export function FaultPage({ id, faultId }: { id: string; faultId?: string }) {
   const [error, setError] = useState<string | null>(null);
   if (!job || (faultId && !old)) return <Missing what="fault" />;
   const shown = categories.value.filter((c) => !c.hidden || c.id === old?.categoryId);
-  const options = shown.map((c) => ({ value: c.id, label: c.id === old?.categoryId ? old.categoryName : c.name }));
-  if (old && !options.some((o) => o.value === old.categoryId)) options.unshift({ value: old.categoryId, label: old.categoryName });
+  const options = shown.map((c) => ({ value: c.id, label: c.id === old?.categoryId ? old.categoryName : c.name, icon: <ReasonIcon id={c.id} /> }));
+  if (old && !options.some((o) => o.value === old.categoryId)) options.unshift({ value: old.categoryId, label: old.categoryName, icon: <ReasonIcon id={old.categoryId} /> });
   const save = async () => {
     const option = options.find((o) => o.value === f.categoryId);
     if (!option) return setError('Choose a reason.');

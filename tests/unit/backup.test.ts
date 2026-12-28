@@ -13,6 +13,7 @@ const sample = (): Snapshot => ({
   events: [{ id: 'e1', jobId: 'j1', at: 12, loggedAt: 12, type: 'note', text: 'Bottom end' }],
   categories: [{ id: 'c1', name: 'Engine', order: 0, hidden: false }],
   dayNotes: [{ id: '2026-12-28', text: 'Quiet' }],
+  notes: [{ id: 'n1', text: 'Torque', pinned: true, createdAt: 1, updatedAt: 2 }],
   photos: [{ id: 'p1', jobId: 'j1', type: 'image/jpeg', createdAt: 12, data: Uint8Array.from({ length: 70_000 }, (_, i) => i % 256).buffer }],
   meta: [{ id: 'dataVersion', value: 1 }],
 });
@@ -26,6 +27,14 @@ describe('backup file', () => {
     const loaded = { ...(await db.load()), photos: await db.loadPhotos() };
     expect(loaded).toEqual(sample());
     expect(new Uint8Array(loaded.photos[0]!.data)).toEqual(new Uint8Array(sample().photos[0]!.data));
+  });
+  it('still restores a Stage 1 backup, which had no notes', () => {
+    const f = JSON.parse(encodeBackup(sample(), 99));
+    f.version = 1;
+    delete f.data.notes;
+    delete f.counts.notes;
+    const { data } = decodeBackup(JSON.stringify(f));
+    expect(data).toEqual({ ...sample(), notes: [] });
   });
   const broken = (change: (f: any) => void) => {
     const f = JSON.parse(encodeBackup(sample(), 99));

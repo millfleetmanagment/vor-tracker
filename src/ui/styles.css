@@ -173,3 +173,69 @@ dialog h2 { margin: 0 0 8px; }
 dialog p { margin-bottom: 18px; }
 @media (max-width: 350px) { nav button { font-size: 13px; } .count b { font-size: 44px; } }
 .bar ~ .toasts { --dock: 82px; }
+
+/* Icons */
+.icon { width: 28px; height: 28px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.card.row > .icon, .tick > .icon { color: var(--muted); }
+.reason { display: flex; align-items: center; gap: 12px; }
+.reason .icon { box-sizing: content-box; padding: 7px; border-radius: 8px; background: var(--bg); }
+.reason .grow { display: flex; flex-direction: column; }
+.reason .job-detail { margin: 0; }
+.grid .pick { display: flex; align-items: center; gap: 10px; padding: 6px 10px; text-align: left; }
+.grid .pick span { min-width: 0; overflow-wrap: break-word; }
+.num { display: inline-block; min-width: 30px; padding: 1px 8px; border-radius: 15px; background: var(--solid); color: var(--on-solid); text-align: center; font-size: 18px; }
+
+/* Dashboard */
+.split { display: flex; flex-direction: column; gap: 6px; }
+.split-bar { display: flex; gap: 3px; height: 14px; }
+.split-bar i { border-radius: 4px; min-width: 6px; }
+i.ok { background: var(--ok); } i.vor { background: var(--vor); }
+.week > span { display: flex; flex-direction: column; }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 8px; }
+.bars button { border: 0; background: none; padding: 4px 0; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.bars i { width: 22px; background: var(--vor); border-radius: 4px 4px 0 0; }
+.bars span { border-top: 2px solid var(--line); width: 100%; font-size: 16px; padding-top: 3px; }
+
+/* Daily Log */
+.day-nav { display: flex; align-items: center; gap: 8px; text-align: center; }
+.day-nav h2 { margin: 0; }
+.arrow { padding: 0; width: 56px; min-height: 56px; flex: none; display: grid; place-items: center; }
+.day-title { flex: 1; min-width: 0; border: 0; background: none; min-height: 56px; padding: 0; }
+.day-title h1 { font-size: 26px; }
+.day-title small { display: block; font-weight: 700; color: var(--muted); }
+.sum { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.sum div { padding: 10px 2px; text-align: center; font-size: 16px; font-weight: 600; line-height: 1.15; }
+.sum div + div { border-left: 1px solid var(--line); }
+.sum b { display: block; font-size: 38px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sum .vor b { color: var(--vor-ink); } .sum .ok b { color: var(--ok-ink); }
+.sum .total { background: var(--solid); color: var(--on-solid); }
+.day-section { display: flex; flex-direction: column; gap: 10px; }
+.day-section > h2 { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; border-bottom: 4px solid var(--line); }
+.day-section.vor > h2 { border-color: var(--vor); } .day-section.ok > h2 { border-color: var(--ok); }
+.day-section.vor .num { background: var(--vor); color: #fff; } .day-section.ok .num { background: var(--ok); color: #fff; }
+.entry { display: flex; flex-direction: column; gap: 8px; }
+.done { padding-left: 54px; }
+.entry > .muted { padding-left: 54px; }
+
+/* Calendar */
+.key { display: flex; gap: 20px; }
+.key i, .cal i { font-style: normal; font-weight: 700; font-size: 16px; line-height: 1.25; padding: 0 5px; border-radius: 5px; color: #fff; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal > * { min-width: 0; text-align: center; }
+.cal-head { font-weight: 700; font-size: 16px; color: var(--muted); }
+.cal-off { padding-top: 5px; color: var(--muted); }
+.cal button { min-height: 80px; padding: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.cal .today { border: 3px solid var(--ink); }
+
+/* Notes and history */
+.note { display: flex; flex-direction: column; gap: 4px; }
+.note-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.filters { padding: 0 14px; }
+.filters[open] { padding-bottom: 14px; }
+.filters summary { min-height: 52px; display: list-item; align-content: center; font-weight: 700; cursor: pointer; }
+.filters > * + * { margin-top: 14px; }
+
+/* Room to scroll the last controls clear of the Undo message */
+body:has(.toast) .page.main { padding-bottom: calc(var(--dock) + 100px + env(safe-area-inset-bottom)); }
+body:has(.toast) .page.sub { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }

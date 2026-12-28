@@ -81,6 +81,15 @@ export interface DayNote {
   id: string;
   text: string;
 }
+/** General notes, not tied to a job. The first line is the title. */
+export interface Note {
+  id: string;
+  text: string;
+  /** Pinned notes also show on the Dashboard. */
+  pinned: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
 export interface Photo {
   id: string;
   jobId: string;
@@ -99,6 +108,7 @@ export interface Tables {
   events: JobEvent;
   categories: Category;
   dayNotes: DayNote;
+  notes: Note;
   photos: Photo;
   meta: Meta;
 }

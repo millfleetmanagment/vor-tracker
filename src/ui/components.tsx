@@ -13,6 +13,22 @@ export const Plate = ({ reg, big }: { reg: string; big?: boolean }) => <span cla
 export type Tone = 'vor' | 'late' | 'ok' | 'plain' | 'urgent';
 export const Tag = ({ tone, children }: { tone: Tone; children: ComponentChildren }) => <span class={`tag ${tone}`}>{children}</span>;
 
+/** Shared line style for every icon in the app. */
+export const Icon = ({ d }: { d: string }) => <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+const WRENCH = 'M20.5 7.5a5 5 0 0 1-6.7 5L7 19.300a1.800 1.800 0 0 1-2.500-2.500l6.800-6.800a5 5 0 0 1 6.200-6.500l-3 3 .5 2.500 2.500.5z';
+const REASON_ICONS = [
+  'M4 10h3V7h8v3h3l2 2v6h-3l-2 2H9l-2-2H4zM8 4h6M11 4v3M1.500 11v6M22.500 12v6',
+  'M5 5v14M12 5v14M19 5v7M5 12h14M5 3.500v0M12 3.500v0M19 3.500v0',
+  'M12 3a9 9 0 1 0 9 9h-4.500a4.500 4.500 0 0 0-4.500-4.500zM15.500 3.700a9 9 0 0 1 4.800 4.800M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+  'M13 2 5 14h6l-1 8 9-13h-6z',
+  'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 3v5M12 16v5M3 12h5M16 12h5',
+  'M8 2.500h8M8 21.500h8M12 2.500V5l5 2-10 3 10 3-10 3 5 2v3.500',
+  'M2 17V7h11l5 5h4v5h-2.500M15.500 17h-7M4.500 17H2M13 7v5h5M8.500 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0M19.500 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+  'M6 4h12v17H6zM9 2.500h6v3H9zM9 13l2 2 4-4',
+  WRENCH,
+];
+export const ReasonIcon = ({ id }: { id: string | undefined }) => <Icon d={REASON_ICONS[Number(/^default-(\d)$/.exec(id ?? '')?.[1] ?? 8)] ?? WRENCH} />;
+
 export function VehicleTag({ vehicle }: { vehicle: Vehicle }) {
   if (vehicle.archivedAt) return <Tag tone="plain">Archived</Tag>;
   return openJobByVehicle.value.has(vehicle.id) ? <Tag tone="vor">VOR</Tag> : <Tag tone="ok">On road</Tag>;
@@ -32,10 +48,13 @@ export function JobCard({ job, vehicle }: { job: Job; vehicle: Vehicle | undefin
         <Plate reg={vehicle?.reg ?? 'Unknown'} />
         <span class="off"><small>Off road</small>{fmtDuration(timeOff(job, now.value))}</span>
       </span>
-      <span class="job-reason">
-        {mainReason(job)}{others > 0 && <span class="muted"> + {others} more</span>}
+      <span class="reason">
+        <ReasonIcon id={job.faults[0]?.categoryId} />
+        <span class="grow">
+          <span class="job-reason">{mainReason(job)}{others > 0 && <span class="muted"> + {others} more</span>}</span>
+          {job.faults[0]?.detail && <span class="job-detail">{job.faults[0].detail}</span>}
+        </span>
       </span>
-      {job.faults[0]?.detail && <span class="job-detail">{job.faults[0].detail}</span>}
       <span class="tags">
         {job.priority === 'urgent' && <Tag tone="urgent">Urgent</Tag>}
         <Tag tone="plain">{statusText(job)}</Tag>
@@ -177,14 +196,14 @@ export function DateField({ label, value, onValue, quick }: {
 }
 
 export function Choice<T extends string>({ label, options, value, onValue, grid }: {
-  label: string; options: { value: T; label: string }[]; value: T | null; onValue: (v: T) => void; grid?: boolean;
+  label: string; options: { value: T; label: string; icon?: ComponentChildren }[]; value: T | null; onValue: (v: T) => void; grid?: boolean;
 }) {
   return (
     <div class="field" role="group" aria-label={label}>
       <span class="label">{label}</span>
       <div class={grid ? 'grid' : 'seg'}>
         {options.map((o) => (
-          <button type="button" key={o.value} class={`pick${o.value === value ? ' on' : ''}`} aria-pressed={o.value === value} onClick={() => onValue(o.value)}>{o.label}</button>
+          <button type="button" key={o.value} class={`pick${o.value === value ? ' on' : ''}`} aria-pressed={o.value === value} onClick={() => onValue(o.value)}>{o.icon}<span>{o.label.split('/').flatMap((part, i) => (i ? ['/', <wbr key={i} />, part] : [part]))}</span></button>
         ))}
       </div>
     </div>

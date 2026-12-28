@@ -2,10 +2,10 @@ import { useState } from 'preact/hooks';
 import { clearSample, hideCategory, loadSample, recordBackup, saveCategory } from '../../data/actions';
 import { saveFile } from '../../data/files';
 import { isInstalled, isIos, offlineReady, persisted } from '../../data/pwa';
-import { categories, db, exportAll, jobs, metaNumber, restoreAll, toast, vehicles } from '../../data/store';
+import { categories, db, exportAll, jobs, metaNumber, notes, restoreAll, toast, vehicles } from '../../data/store';
 import { decodeBackup, encodeBackup, type Backup } from '../../domain/backup';
 import { fmtDateTime, toInput } from '../../domain/time';
-import { Choice, confirmFirst, Page, Text } from '../components';
+import { Choice, confirmFirst, Icon, Page, Text } from '../components';
 import { go } from '../router';
 import { backupDue } from './dashboard';
 
@@ -21,6 +21,10 @@ function applyTheme(t: Theme) {
   }
 }
 
+const Item = ({ icon, title, text, to }: { icon: string; title: string; text: string; to: string }) => (
+  <button class="card row" onClick={() => go(to)}><Icon d={icon} /><span class="grow"><b>{title}</b><span class="muted">{text}</span></span></button>
+);
+
 export function More() {
   const [theme, setTheme] = useState(readTheme);
   const hasSample = vehicles.value.some((v) => v.sample) || jobs.value.some((j) => j.sample);
@@ -29,9 +33,13 @@ export function More() {
     <>
       <h1>More</h1>
       <div class="list">
-        <button class="card row" onClick={() => go('/backup')}><span class="grow"><b>Backup and restore</b><span class="muted">{backupDue() ?? (last ? `Last backed up ${fmtDateTime(last)}` : 'Not backed up yet')}</span></span></button>
-        <button class="card row" onClick={() => go('/reasons')}><span class="grow"><b>Reasons</b><span class="muted">Edit the list you choose from</span></span></button>
-        <button class="card row" onClick={() => go('/help')}><span class="grow"><b>Install and offline</b><span class="muted">{isInstalled() ? 'Installed on this phone' : 'How to add it to your home screen'}</span></span></button>
+        <Item icon="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" title="Notes" text={notes.value.length ? `${notes.value.length} saved` : 'Anything worth remembering'} to="/notes" />
+        <Item icon="M12 7v5l3.500 2M3.500 12a8.500 8.500 0 1 0 2.500-6L3.500 8.500M3.500 4v4.500H8" title="History" text="Closed jobs, with filters and export" to="/history" />
+        <Item icon="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" title="Calendar" text="What went VOR and returned each day" to="/calendar" />
+        <Item icon="M12 3v12M7 10l5 5 5-5M4 20h16" title="Export daily log" text="Any dates, as a spreadsheet file" to="/export" />
+        <button class="card row" onClick={() => go('/backup')}><Icon d="M4 7c0-5 16-5 16 0v10c0 5-16 5-16 0zM4 7c0 5 16 5 16 0M4 12c0 5 16 5 16 0" /><span class="grow"><b>Backup and restore</b><span class="muted">{backupDue() ?? (last ? `Last backed up ${fmtDateTime(last)}` : 'Not backed up yet')}</span></span></button>
+        <button class="card row" onClick={() => go('/reasons')}><Icon d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10" /><span class="grow"><b>Reasons</b><span class="muted">Edit the list you choose from</span></span></button>
+        <button class="card row" onClick={() => go('/help')}><Icon d="M7 2.500h10v19H7zM11 18.500h2" /><span class="grow"><b>Install and offline</b><span class="muted">{isInstalled() ? 'Installed on this phone' : 'How to add it to your home screen'}</span></span></button>
       </div>
       <Choice label="Screen colours" value={theme} onValue={(t) => { applyTheme(t); setTheme(t); }}
         options={[{ value: 'auto', label: 'Match phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />

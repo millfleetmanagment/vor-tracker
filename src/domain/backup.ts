@@ -3,8 +3,8 @@ import { isDate } from './time';
 import { STATUSES, type Snapshot, type TableName } from './types';
 
 /** Bump when record shapes change, and add a step to `migrate`. Used for saved data and old backups alike. */
-export const DATA_VERSION = 1;
-export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'photos', 'meta'];
+export const DATA_VERSION = 2;
+export const TABLES: TableName[] = ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'notes', 'photos', 'meta'];
 const FORMAT = 'vor-tracker-backup';
 
 export interface Backup {
@@ -15,8 +15,8 @@ export interface Backup {
 /** Upgrades older records one version at a time. Must only add or convert, never drop. */
 export function migrate(data: Snapshot, fromVersion: number): Snapshot {
   if (fromVersion > DATA_VERSION) throw new Error('This data was saved by a newer version of the app. Update the app first.');
-  // Version 1 is the first release, so there is nothing to convert yet.
-  return data;
+  // Version 2 added notes. Everything else is unchanged.
+  return { ...data, notes: data.notes ?? [] };
 }
 
 function toBase64(buf: ArrayBuffer): string {
@@ -68,6 +68,7 @@ const VALID: Record<TableName, (r: Rec) => boolean> = {
         : (r.type === 'note' || r.type === 'log') && str(r.text)),
   categories: (r) => str(r.name) && num(r.order) && typeof r.hidden === 'boolean',
   dayNotes: (r) => isDate(r.id) && str(r.text),
+  notes: (r) => str(r.text) && typeof r.pinned === 'boolean' && num(r.createdAt) && num(r.updatedAt),
   photos: (r) => str(r.jobId) && str(r.type) && num(r.createdAt) && str(r.data),
   meta: (r) => ['string', 'number', 'boolean'].includes(typeof r.value),
 };
@@ -88,6 +89,7 @@ export function decodeBackup(text: string): Backup {
   const raw = file.data as Record<string, Rec[]> | undefined;
   const counts = file.counts as Record<string, number> | undefined;
   for (const t of TABLES) {
+    if (t === 'notes' && (file.version as number) < 2) continue;
     const rows = raw?.[t];
     if (!Array.isArray(rows) || rows.length !== counts?.[t]) throw new Error(`This backup is damaged: ${t} are incomplete.`);
   }

@@ -3,7 +3,7 @@ import { TABLES } from '../domain/backup';
 import type { Snapshot, TableName } from '../domain/types';
 import type { Change, Storage } from './storage';
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /** Runs writes as one transaction. If anything at all goes wrong, every write is rolled back. */
 async function atomic(db: IDBPDatabase, tables: TableName[], write: (tx: IDBTransaction) => void): Promise<void> {
@@ -26,7 +26,10 @@ export async function openStorage(onBlockedByUpdate: () => void, name = 'vor-tra
   const db: IDBPDatabase = await openDB(name, SCHEMA_VERSION, {
     // Upgrades only ever add to what is there. Never delete or recreate a store here.
     upgrade(d, oldVersion) {
-      if (oldVersion < 1) for (const t of TABLES) d.createObjectStore(t, { keyPath: 'id' });
+      if (oldVersion < 1) {
+        for (const t of ['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'photos', 'meta']) d.createObjectStore(t, { keyPath: 'id' });
+      }
+      if (oldVersion < 2) d.createObjectStore('notes', { keyPath: 'id' });
     },
     blocking() {
       db.close();
@@ -38,10 +41,10 @@ export async function openStorage(onBlockedByUpdate: () => void, name = 'vor-tra
     async load() {
       const tx = db.transaction(TABLES);
       const get = (t: TableName) => tx.objectStore(t).getAll();
-      const [vehicles, jobs, events, categories, dayNotes, meta] = await Promise.all(
-        (['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'meta'] as TableName[]).map(get),
+      const [vehicles, jobs, events, categories, dayNotes, notes, meta] = await Promise.all(
+        (['vehicles', 'jobs', 'events', 'categories', 'dayNotes', 'notes', 'meta'] as TableName[]).map(get),
       );
-      return { vehicles, jobs, events, categories, dayNotes, meta } as Omit<Snapshot, 'photos'>;
+      return { vehicles, jobs, events, categories, dayNotes, notes, meta } as Omit<Snapshot, 'photos'>;
     },
     loadPhotos: () => db.getAll('photos'),
     apply: (changes: Change[]) =>

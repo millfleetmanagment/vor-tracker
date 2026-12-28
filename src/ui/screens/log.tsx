@@ -6,7 +6,7 @@ import { checkTimes, quickDates } from '../../domain/jobs';
 import { cleanReg, findByReg, regKey, searchVehicles } from '../../domain/reg';
 import { fromInput, thisMinute, toInput } from '../../domain/time';
 import type { Job, Priority, Vehicle } from '../../domain/types';
-import { Area, Choice, DateField, DateTime, Page, Plate, RegInput, Text, useDraft, VehicleRow } from '../components';
+import { Area, Choice, DateField, DateTime, Page, Plate, ReasonIcon, RegInput, Text, useDraft, VehicleRow } from '../components';
 import { go } from '../router';
 
 export const locations = () => [...new Set([...jobs.value].sort((a, b) => b.createdAt - a.createdAt).map((j) => j.location).filter(Boolean))];
@@ -23,9 +23,11 @@ interface LogDraft {
 export function LogVor({ query }: { query: URLSearchParams }) {
   const past = query.has('past');
   const fromLink = query.get('v');
-  const key = past ? 'log-past' : 'log';
+  // Opened from a past day in the Daily Log: start with that date.
+  const day = query.get('d');
+  const key = (past ? 'log-past' : 'log') + (day ? `:${day}` : '');
   const { value: f, update, clear, banner } = useDraft<LogDraft>(key, () => ({
-    vehicleId: '', newReg: '', search: query.get('q') ?? '', categoryId: '', off: toInput(thisMinute()), detail: '', mileage: '',
+    vehicleId: '', newReg: '', search: query.get('q') ?? '', categoryId: '', off: day ? `${day}T08:00` : toInput(thisMinute()), detail: '', mileage: '',
     location: '', priority: 'normal', expected: '', more: past, past, returned: '', fix: '',
   }));
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +108,7 @@ export function LogVor({ query }: { query: URLSearchParams }) {
         </>
       )}
       <Choice grid label="Reason" value={f.categoryId} onValue={(categoryId) => set({ categoryId })}
-        options={categories.value.filter((c) => !c.hidden).map((c) => ({ value: c.id, label: c.name }))} />
+        options={categories.value.filter((c) => !c.hidden).map((c) => ({ value: c.id, label: c.name, icon: <ReasonIcon id={c.id} /> }))} />
       <DateTime label="Off road from" value={f.off} onValue={(off) => set({ off })} />
       {f.past && (
         <>
